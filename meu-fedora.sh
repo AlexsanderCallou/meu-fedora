@@ -114,6 +114,8 @@ ask_text() {
 # ---------------------------------------------------------------------------
 IS_FEDORA=0
 IS_KDE=0
+REPORT_PLASMA=0   # 1 se mexemos no tema/wallpaper (precisa reiniciar o plasmashell)
+REPORT_DOCKER=0   # 1 se adicionamos ao grupo docker (precisa relogar)
 
 detect_system() {
   # shellcheck disable=SC1091
@@ -226,8 +228,8 @@ gpgkey=https://download.docker.com/linux/fedora/gpg'
         || warn "falha ao instalar o Docker"
       as_root systemctl enable --now docker || warn "falha ao habilitar o serviço docker"
       if ask_yn "Adicionar seu usuário ao grupo docker (usar sem sudo)?" s; then
-        as_root usermod -aG docker "$(id -un)" || warn "falha ao adicionar ao grupo docker"
-        warn "relogue para o grupo docker passar a valer."
+        as_root usermod -aG docker "$(id -un)" \
+          && REPORT_DOCKER=1 || warn "falha ao adicionar ao grupo docker"
       fi
     fi
   fi
@@ -418,6 +420,7 @@ step_kde() {
 
   # Tema global Breeze Dark
   if ask_yn "Aplicar o tema global Breeze Dark?" s; then
+    REPORT_PLASMA=1
     if have plasma-apply-lookandfeel; then
       plasma-apply-lookandfeel -a org.kde.breezedark.desktop \
         || warn "falha ao aplicar o Breeze Dark"
@@ -446,6 +449,7 @@ step_kde() {
     return 0
   fi
   if ask_yn "Definir o papel de parede pelo Wallhaven (busca por texto)?" s; then
+    REPORT_PLASMA=1
     query="$(ask_text "Termo de busca do Wallhaven" "nature")"
     backup_file "$HOME/.config/$cfg"
     cns="$(desktop_containments)"
@@ -535,8 +539,44 @@ step_snapshots() {
     info "Snapshot manual quando quiser: sudo fedora-system-snapshot"
   fi
 }
-step_hostname()  { step "Hostname";                             info "(em construção)"; }
-print_report()   { step "Concluído";                            info "(em construção)"; }
+step_hostname() {
+  step "Hostname"
+  local atual novo
+  atual="$(hostnamectl hostname 2>/dev/null || hostname 2>/dev/null || echo '?')"
+  info "hostname atual: $atual"
+  if ask_yn "Mudar o hostname?" n; then
+    novo="$(ask_text "Novo hostname" "$atual")"
+    if [ -n "$novo" ] && [ "$novo" != "$atual" ]; then
+      as_root hostnamectl set-hostname "$novo" \
+        && info "hostname definido: $novo" \
+        || warn "falha ao definir o hostname"
+    else
+      info "hostname mantido."
+    fi
+  fi
+}
+print_report() {
+  step "Concluído"
+  info "meu-fedora terminou. Resumo dos próximos passos:"
+  printf '\n'
+  printf "  %s Próximos passos\n" "•"
+  if [ "$REPORT_PLASMA" = "1" ]; then
+    printf "    - Tema/papel de parede: reinicie o plasmashell para ver:\n"
+    printf "        kquitapp6 plasmashell; kstart plasmashell\n"
+  fi
+  if [ "$REPORT_DOCKER" = "1" ]; then
+    printf "    - Docker: relogue (ou reinicie) para o grupo 'docker' valer.\n"
+  fi
+  printf "    - OneDrive/FortiClient: se deixou o login pra depois, autentique quando quiser\n"
+  printf "        (OneDrive: 'onedrive'; FortiClient: pela interface).\n"
+  printf "    - Drivers de GPU/áudio/vídeo NÃO foram tocados — instale-os conforme sua máquina.\n"
+  printf "    - 'clima': rode uma vez para configurar sua cidade.\n"
+  printf "    - Snapshot manual: sudo fedora-system-snapshot\n"
+  printf '\n'
+  printf "  %s Arquivos sobrescritos foram salvos como *.bak-<timestamp>.\n" "•"
+  printf "  %s Dúvidas de comandos: rode 'cheatsheet'.\n" "•"
+  printf '\n'
+}
 
 # ---------------------------------------------------------------------------
 # Orquestração
