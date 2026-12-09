@@ -1,0 +1,80 @@
+# AGENTS.md
+
+Guia para agentes de IA (Claude, Codex, etc.) que trabalhem neste repositório.
+
+## O que é
+
+`Meu-Fedora`: script de automação para deixar um **Fedora KDE desktop**
+recém-formatado configurado do jeito do Alexsander, de forma
+**reproduzível/automatizada** — o tempo não importa; importa **não ser manual**.
+Modo **máquina nova** apenas (sem add/rollback como no meu-terminal, por ser mais
+complexo; reavaliar no futuro).
+
+É um **orquestrador**: a etapa de terminal é **delegada** ao projeto
+[`meu-terminal`](https://github.com/AlexsanderCallou/Meu-Terminal) via `git clone`
++ rodar o `script-linux.sh` (que detecta o perfil *desktop* sozinho). O
+Meu-Fedora cuida do **resto da máquina**: programas, Chrome (só settings),
+personalização do KDE, papel de parede, regras de snapshot, alias/comandos
+genéricos.
+
+Escopo atual: **KDE Plasma** (Wayland). GNOME fica de fora por ora (futuro — só
+se houver um GNOME montado pra isso).
+
+## Regras ao editar
+
+- Bash puro, **idempotente**, **sem segredos** (chaves, senhas, tokens, IPs
+  corporativos/VPN).
+- **Prompt-driven**: nada de arquivos de config pré-editados. As escolhas são
+  perguntadas **na hora**, com UX mínima: **voto no Enter**, decisões
+  **objetivas de marcar**, **no máximo 3 opções** por pergunta, com default
+  sensato. (automação, não velocidade — pode levar o tempo que for)
+- **Terminal = delegado**: não duplicar Ghostty/zsh/nvim/fonte. `git clone` do
+  meu-terminal e rodar o script dele — é a **primeira etapa** (resolve inclusive
+  o git `user.email`, perguntando).
+- **Customizável / open source**: não chumbar os gostos do dono; quem forka deve
+  conseguir pôr os seus (pelas próprias perguntas na hora).
+- Backups com timestamp antes de sobrescrever (`*.bak-<timestamp>`).
+- **Não forçar** reboot/logout; **avisar** o que precisa para aplicar (reiniciar
+  `plasmashell`, relogar etc.).
+- Testar sintaxe após editar: `bash -n meu-fedora.sh`.
+- **Inventário sempre verificado na máquina real** antes de assumir qualquer
+  coisa (mesma regra do meu-terminal).
+
+## O que é PESSOAL (fica FORA do repo)
+
+Confirmado com o dono:
+- Segredos: `~/.ssh`, GPG, tokens, `.env`, senhas.
+- **Perfil do Chrome** (cookies, senhas, histórico, sync, sessões), a **lista de
+  extensões** e os **bookmarks**.
+- Dados do `~` e o **conteúdo** de snapshots (o script configura *regras*, não
+  copia dado).
+- **VPN / IPs corporativos / hosts internos**.
+- **Aliases/cheatsheet com dado específico** (host, IP, usuário, caminho, token)
+  — o alias genérico fica; a linha com dado específico sai.
+- **Favoritos fixados** no painel do Plasma.
+
+Perguntado na hora (não versionado): git `user.email` (no passo do terminal),
+**hostname**, qual **papel de parede**.
+
+## Convenções do usuário (taste) — a verificar/evoluir no inventário
+
+> Semeado a partir de um 1º inventário da máquina; confirmar antes de codar.
+
+- Desktop: **Fedora KDE Plasma 6 / Wayland**, tema global **Breeze Dark**.
+- Papel de parede: plugin **Wallhaven** do Plasma (`com.plasma.wallpaper.wallhaven`,
+  busca por **texto**).
+- Snapshots: **snapper** + **btrfs-assistant** (disco btrfs + LUKS); o script
+  **configura as regras**, não instala do zero (já vêm no Fedora KDE).
+- Programas de terceiros habituais (repos próprios): **Google Chrome**,
+  **VS Code**, **Docker CE**, **AnyDesk**, **cloudflared**, **NVIDIA** (RPM
+  Fusion), **Steam**.
+- Flatpaks habituais: Bitwarden, Discord, Teams, Spotify, Bottles, Podman
+  Desktop, Audacity, FreeCAD, OnlyOffice, VLC.
+- Node via **asdf**; terminal **zsh + Oh My Zsh (MTSH)** — herdados do
+  meu-terminal.
+
+## Como validar
+
+```bash
+bash -n meu-fedora.sh              # sintaxe
+```
