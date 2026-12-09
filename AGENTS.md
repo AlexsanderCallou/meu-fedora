@@ -36,6 +36,10 @@ se houver um GNOME montado pra isso).
 - Backups com timestamp antes de sobrescrever (`*.bak-<timestamp>`).
 - **Não forçar** reboot/logout; **avisar** o que precisa para aplicar (reiniciar
   `plasmashell`, relogar etc.).
+- **Drivers de hardware (GPU/áudio/vídeo) ficam FORA da automação**: variam por
+  máquina e por versão de software. Entram só como **pré-requisito avisado** — o
+  usuário se vira pra instalar. (Ex.: a máquina de referência é **AMD**, não
+  NVIDIA; automatizar driver chutaria errado.)
 - Testar sintaxe após editar: `bash -n meu-fedora.sh`.
 - **Inventário sempre verificado na máquina real** antes de assumir qualquer
   coisa (mesma regra do meu-terminal).

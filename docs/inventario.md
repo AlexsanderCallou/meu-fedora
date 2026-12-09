@@ -24,10 +24,14 @@
 | Cloudflare | `cloudflared` | a confirmar |
 | AnyDesk | `anydesk` | a confirmar |
 | Fortinet | `forticlient` | **NÃO — VPN corporativa (pessoal/fora)** |
+| AnyDesk | `anydesk` | **SIM** (confirmado pelo dono) |
 | Copr scottames | `ghostty` | **NÃO aqui — vem do meu-terminal** |
 
-Repos habilitados mas sem pacote instalado detectado: **RPM Fusion NVIDIA** e
-**RPM Fusion Steam** (dependem de hardware/gosto — tratar como opcionais).
+Repos RPM Fusion **NVIDIA** e **Steam** habilitados, mas **sem pacote instalado**:
+- **Steam**: não instalado (rpm nem flatpak) → **fora** por padrão.
+- **NVIDIA**: não instalado; a GPU da máquina é **AMD Radeon (Krackan 840M/860M)**,
+  então o repo nvidia é resíduo. **Drivers (GPU/áudio/vídeo) → pré-requisito
+  manual, fora da automação** (variam por máquina/versão).
 
 ## Programas — Flatpak (10 apps)
 
