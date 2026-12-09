@@ -4,7 +4,7 @@ Guia para agentes de IA (Claude, Codex, etc.) que trabalhem neste repositório.
 
 ## O que é
 
-`Meu-Fedora`: script de automação para deixar um **Fedora KDE desktop**
+`meu-fedora`: script de automação para deixar um **Fedora KDE desktop**
 recém-formatado configurado do jeito do Alexsander, de forma
 **reproduzível/automatizada** — o tempo não importa; importa **não ser manual**.
 Modo **máquina nova** apenas (sem add/rollback como no meu-terminal, por ser mais
@@ -13,7 +13,7 @@ complexo; reavaliar no futuro).
 É um **orquestrador**: a etapa de terminal é **delegada** ao projeto
 [`meu-terminal`](https://github.com/AlexsanderCallou/Meu-Terminal) via `git clone`
 + rodar o `script-linux.sh` (que detecta o perfil *desktop* sozinho). O
-Meu-Fedora cuida do **resto da máquina**: programas, Chrome (só settings),
+meu-fedora cuida do **resto da máquina**: programas, Chrome (só settings),
 personalização do KDE, papel de parede, regras de snapshot, alias/comandos
 genéricos.
 
@@ -58,7 +58,8 @@ se houver um GNOME montado pra isso).
   extensões** e os **bookmarks**.
 - Dados do `~` e o **conteúdo** de snapshots (o script configura *regras*, não
   copia dado).
-- **VPN / IPs corporativos / hosts internos**.
+- **Perfis/credenciais de conexão específicos** (login/token de VPN/RDP,
+  endpoints internos) — a *instalação/config* do programa, não (ver princípio).
 - **Aliases/cheatsheet com dado específico** (host, IP, usuário, caminho, token)
   — o alias genérico fica; a linha com dado específico sai.
 - **Favoritos fixados** no painel do Plasma.
@@ -76,8 +77,8 @@ Perguntado na hora (não versionado): git `user.email` (no passo do terminal),
 - Snapshots: **snapper** + **btrfs-assistant** (disco btrfs + LUKS); o script
   **configura as regras**, não instala do zero (já vêm no Fedora KDE).
 - Programas de terceiros habituais (repos próprios): **Google Chrome**,
-  **VS Code**, **Docker CE**, **AnyDesk**, **cloudflared**, **NVIDIA** (RPM
-  Fusion), **Steam**.
+  **VS Code**, **Docker CE**, **AnyDesk**, **cloudflared**, **FortiClient**.
+  (NVIDIA = driver → pré-requisito manual; Steam não instalado → fora.)
 - Flatpaks habituais: Bitwarden, Discord, Teams, Spotify, Bottles, Podman
   Desktop, Audacity, FreeCAD, OnlyOffice, VLC.
 - Node via **asdf**; terminal **zsh + Oh My Zsh (MTSH)** — herdados do

@@ -72,8 +72,22 @@ Audacity, FreeCAD, OnlyOffice, VLC.
 
 ## Snapshots — replicar a CONFIGURAÇÃO (não os snapshots)
 
-- `snapper` ativo: `snapper-timeline.timer` (horário) + `snapper-cleanup.timer`.
-- `grub-btrfs` e `snapper-boot`: **não** instalados.
-- **A ler via sudo** (regras exatas a replicar): `/etc/snapper/configs/root` (e
-  `home`) — `TIMELINE_CREATE`, `NUMBER_LIMIT`, `TIMELINE_LIMIT_*` etc. — e o que o
-  `fedora-system-snapshot` faz por dentro.
+Config do snapper (`/etc/snapper/configs/root`) a replicar:
+- `TIMELINE_CREATE="no"` — **sem snapshot automático horário** (decisão do dono).
+- `TIMELINE_CLEANUP="yes"` com retenção: `DAILY=7`, `MONTHLY=3`, `YEARLY=2`
+  (`HOURLY/WEEKLY/QUARTERLY=0`), `TIMELINE_MIN_AGE=3600`.
+- `NUMBER_CLEANUP="yes"`: `NUMBER_LIMIT=50`, `NUMBER_LIMIT_IMPORTANT=10`,
+  `NUMBER_MIN_AGE=3600`.
+- `SPACE_LIMIT=0.5`, `FREE_LIMIT=0.2`, `EMPTY_PRE_POST_CLEANUP=yes`.
+- `grub-btrfs`/`snapper-boot`: não instalados.
+
+`fedora-system-snapshot` (hoje root, caminhos pessoais) faz:
+1. `rsync -aAX --numeric-ids --delete` dos **dotfiles** do `$HOME` (`~/.*` só;
+   exclui `.cache`, `.npm`, Trash, caches de flatpak) → `/var/lib/system-config-backup/<user>/`.
+2. `snapper -c root create --type single --cleanup-algorithm timeline` com
+   descrição datada.
+3. Lock (`flock`), guarda de 1×/dia (`.last-successful-run`), `--force` ignora.
+
+**Replicar no Meu-Fedora:** aplicar essas regras no snapper e instalar um
+`fedora-system-snapshot` **genérico** (usar `$HOME`/`$(id -un)`, sem caminhos
+chumbados). Gatilho do comando: manual (conveniência); agendamento opcional.

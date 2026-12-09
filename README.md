@@ -1,4 +1,4 @@
-# Meu-Fedora
+# meu-fedora
 
 Automação para configurar um **Fedora KDE desktop** recém-formatado de forma
 reproduzível. Orquestra a máquina inteira e **delega o terminal** ao
@@ -9,8 +9,8 @@ reproduzível. Orquestra a máquina inteira e **delega o terminal** ao
 ## Uso (planejado)
 
 ```bash
-git clone https://github.com/AlexsanderCallou/Meu-Fedora.git
-cd Meu-Fedora
+git clone https://github.com/AlexsanderCallou/meu-fedora.git
+cd meu-fedora
 bash meu-fedora.sh
 ```
 
