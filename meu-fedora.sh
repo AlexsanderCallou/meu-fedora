@@ -96,6 +96,19 @@ ask_choice() {
   esac
 }
 
+# ask_text <pergunta> [default] -> imprime a resposta (stdout). Enter = default.
+# Para valores de texto livre (ex.: termo de busca); prompts vão pro stderr.
+ask_text() {
+  local q="$1" def="${2:-}" ans
+  if [ ! -t 0 ]; then
+    printf '%s\n' "$def"; return 0
+  fi
+  printf "  %s [%s]: " "$q" "$def" >&2
+  IFS= read -r ans || ans=""
+  [ -z "$ans" ] && ans="$def"
+  printf '%s\n' "$ans"
+}
+
 # ---------------------------------------------------------------------------
 # Detecção / pré-requisitos (etapa 0)
 # ---------------------------------------------------------------------------
@@ -345,7 +358,81 @@ step_onedrive() {
   esac
   info "Bandeja (onedrive_tray): é um build manual, não vem em repo — veja o relatório."
 }
-step_kde()       { step "KDE / Plasma";                         info "(em construção)"; }
+# Imprime os números dos containments de desktop (formfactor=0 e com papel de
+# parede) — cobre Folder View e Desktop, em qualquer tela/atividade, e ignora
+# painéis (formfactor != 0).
+desktop_containments() {
+  local cfg="$HOME/.config/plasma-org.kde.plasma.desktop-appletsrc"
+  [ -f "$cfg" ] || return 0
+  awk '
+    function flush() { if (cur != "" && ff0 && wp) print cur }
+    /^\[Containments\]\[[0-9]+\]$/ { flush(); n = $0; gsub(/[^0-9]/, "", n); cur = n; ff0 = 0; wp = 0; ingrp = 1; next }
+    /^\[/ { ingrp = 0 }
+    ingrp && /^formfactor=0$/    { ff0 = 1 }
+    ingrp && /^wallpaperplugin=/ { wp = 1 }
+    END { flush() }
+  ' "$cfg"
+}
+
+step_kde() {
+  step "KDE / Plasma"
+  if [ "${IS_KDE:-0}" != "1" ]; then
+    warn "ambiente não-KDE; etapa do Plasma pulada"
+    return 0
+  fi
+
+  # Tema global Breeze Dark
+  if ask_yn "Aplicar o tema global Breeze Dark?" s; then
+    if have plasma-apply-lookandfeel; then
+      plasma-apply-lookandfeel -a org.kde.breezedark.desktop \
+        || warn "falha ao aplicar o Breeze Dark"
+    elif have kwriteconfig6; then
+      kwriteconfig6 --file kdeglobals --group KDE \
+        --key LookAndFeelPackage org.kde.breezedark.desktop \
+        || warn "falha ao definir o LookAndFeel"
+      warn "tema definido; reinicie a sessão para aplicar."
+    else
+      warn "sem plasma-apply-lookandfeel/kwriteconfig6; tema pulado."
+    fi
+  fi
+
+  # Papel de parede via plugin Wallhaven (busca por texto, aberta/customizável)
+  local cfg plugindir query cns n k
+  cfg="plasma-org.kde.plasma.desktop-appletsrc"
+  plugindir="com.plasma.wallpaper.wallhaven"
+  if [ ! -d "$HOME/.local/share/plasma/wallpapers/$plugindir" ] \
+     && [ ! -d "/usr/share/plasma/wallpapers/$plugindir" ]; then
+    warn "plugin Wallhaven não instalado — instale pela loja (Obter novos plugins de"
+    warn "papel de parede) e rode de novo. Papel de parede pulado."
+    return 0
+  fi
+  if ! have kwriteconfig6; then
+    warn "kwriteconfig6 ausente; papel de parede pulado."
+    return 0
+  fi
+  if ask_yn "Definir o papel de parede pelo Wallhaven (busca por texto)?" s; then
+    query="$(ask_text "Termo de busca do Wallhaven" "nature")"
+    backup_file "$HOME/.config/$cfg"
+    cns="$(desktop_containments)"
+    if [ -z "$cns" ]; then
+      warn "não achei containments de desktop; papel de parede não aplicado."
+    else
+      for n in $cns; do
+        kwriteconfig6 --file "$cfg" --group Containments --group "$n" \
+          --key wallpaperplugin com.plasma.wallpaper.wallhaven \
+          || warn "kwriteconfig falhou (containment $n)"
+        for k in "Query=$query" "Sorting=relevance" "PuritySFW=true" \
+                 "PurityNSFW=false" "FillMode=2"; do
+          kwriteconfig6 --file "$cfg" --group Containments --group "$n" \
+            --group Wallpaper --group com.plasma.wallpaper.wallhaven --group General \
+            --key "${k%%=*}" "${k#*=}" || warn "kwriteconfig falhou (${k%%=*})"
+        done
+        info "Wallhaven aplicado no containment $n (busca: $query)"
+      done
+      warn "reinicie o plasmashell para ver: 'kquitapp6 plasmashell; kstart plasmashell'"
+    fi
+  fi
+}
 step_commands()  { step "Comandos personalizados";              info "(em construção)"; }
 step_snapshots() { step "Snapshots (snapper)";                  info "(em construção)"; }
 step_hostname()  { step "Hostname";                             info "(em construção)"; }
