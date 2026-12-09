@@ -275,7 +275,42 @@ gpgkey=https://keys.anydesk.com/repos/RPM-GPG-KEY'
     fi
   fi
 }
-step_flatpaks()  { step "Programas — Flatpak";                  info "(em construção)"; }
+FLATPAK_APPS=(
+  com.bitwarden.desktop                       # Bitwarden
+  com.discordapp.Discord                       # Discord
+  com.github.IsmaelMartinez.teams_for_linux    # Teams (teams-for-linux)
+  com.spotify.Client                           # Spotify
+  com.usebottles.bottles                       # Bottles
+  io.podman_desktop.PodmanDesktop              # Podman Desktop
+  org.audacityteam.Audacity                    # Audacity
+  org.freecad.FreeCAD                          # FreeCAD
+  org.onlyoffice.desktopeditors                # OnlyOffice
+  org.videolan.VLC                             # VLC
+)
+
+step_flatpaks() {
+  step "Programas — Flatpak"
+  if ! have flatpak; then
+    warn "flatpak ausente; etapa pulada"
+    return 0
+  fi
+  info "garantindo o remote Flathub"
+  as_root flatpak remote-add --if-not-exists flathub \
+    https://dl.flathub.org/repo/flathub.flatpakrepo || warn "falha ao adicionar o Flathub"
+  printf "  Apps Flatpak previstos:\n"
+  local a
+  for a in "${FLATPAK_APPS[@]}"; do printf "    - %s\n" "$a"; done
+  if ask_yn "Instalar esses Flatpaks?" s; then
+    for a in "${FLATPAK_APPS[@]}"; do
+      if flatpak info "$a" >/dev/null 2>&1; then
+        info "$a já instalado"
+      else
+        info "instalando $a"
+        as_root flatpak install -y flathub "$a" || warn "falha ao instalar $a"
+      fi
+    done
+  fi
+}
 step_onedrive()  { step "OneDrive";                             info "(em construção)"; }
 step_kde()       { step "KDE / Plasma";                         info "(em construção)"; }
 step_commands()  { step "Comandos personalizados";              info "(em construção)"; }
