@@ -23,7 +23,7 @@
 | Docker | `docker-ce`, `-cli`, `-buildx-plugin`, `-compose-plugin`, `-rootless-extras`, `containerd.io` | a confirmar |
 | Cloudflare | `cloudflared` | a confirmar |
 | AnyDesk | `anydesk` | a confirmar |
-| Fortinet | `forticlient` | **NÃO — VPN corporativa (pessoal/fora)** |
+| Fortinet | `forticlient` | **SIM** — instalar/configurar entra; só login/perfil VPN fica fora |
 | AnyDesk | `anydesk` | **SIM** (confirmado pelo dono) |
 | Copr scottames | `ghostty` | **NÃO aqui — vem do meu-terminal** |
 
@@ -51,9 +51,29 @@ Audacity, FreeCAD, OnlyOffice, VLC.
 - Cores/ícones/fonte/cursor: não capturados nos arquivos padrão (default do
   Breeze Dark ou em chaves diferentes) — reinspecionar se formos clonar o visual.
 
-## Aliases / zsh pessoal
+## Comandos personalizados (`~/.local/bin`) — decidido com o dono
 
-- `~/.zshrc.local` tem **1** alias: `connect-ollama-local` (valor pode ter
-  host/porta → tratar como pessoal; o genérico é que entra).
-- "Cheatsheet" mencionado pelo dono não encontrado no `.zshrc.local` — **perguntar
-  onde vive**.
+**Ficam** (genéricos / config, sem segredo):
+- `reset-forticlient` — reinicia `systemd-resolved` + `forticlient`.
+- `clima` — clima (Open-Meteo); **perguntar a localização** (hoje fixo uma cidade).
+- `onedrive_tray` — tray do OneDrive; **instala + pergunta "login agora/depois"**.
+- `cheatsheet` — vira **esqueleto genérico**, listando só os comandos que o script
+  instala (revisar entrada por entrada).
+- `fedora-system-snapshot` — wrapper que tira um snapshot rápido do sistema
+  (recriar genérico; conteúdo exato a ler via sudo).
+
+**Saem** (conexão específica / pessoal / sem uso):
+- `anatel-rdp` (+ `-d`, `-s`, `-x`, `-vpn`) — RDP corporativo (servidor/domínio/usuário
+  específicos; senha vem do keyring).
+- `connect-ollama-local` — túnel SSH (usuário + IP de LAN específicos).
+- `ydotoold-start/status/stop`; `google-chrome-limited` (no-op); `clone` (não
+  existe mais na máquina).
+- Seções do cheatsheet: **Deskflow** e **VPS / um VPS pessoal** (produção pessoal).
+
+## Snapshots — replicar a CONFIGURAÇÃO (não os snapshots)
+
+- `snapper` ativo: `snapper-timeline.timer` (horário) + `snapper-cleanup.timer`.
+- `grub-btrfs` e `snapper-boot`: **não** instalados.
+- **A ler via sudo** (regras exatas a replicar): `/etc/snapper/configs/root` (e
+  `home`) — `TIMELINE_CREATE`, `NUMBER_LIMIT`, `TIMELINE_LIMIT_*` etc. — e o que o
+  `fedora-system-snapshot` faz por dentro.

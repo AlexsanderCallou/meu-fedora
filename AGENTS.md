@@ -46,7 +46,13 @@ se houver um GNOME montado pra isso).
 
 ## O que é PESSOAL (fica FORA do repo)
 
-Confirmado com o dono:
+> **Princípio (o dono cravou):** fora ficam só **segredos** (tokens, logins,
+> senhas, chaves) e **dados de conexão específicos seus** (perfil/endpoint de
+> VPN/RDP). A **configuração do programa para FUNCIONAR na máquina** (instalar,
+> ajustar serviços/DNS, deixar pronto) **ENTRA** — é justamente o que se quer
+> automatizar. Ex.: instalar e configurar o FortiClient entra; o login/perfil
+> VPN dele, não.
+
 - Segredos: `~/.ssh`, GPG, tokens, `.env`, senhas.
 - **Perfil do Chrome** (cookies, senhas, histórico, sync, sessões), a **lista de
   extensões** e os **bookmarks**.
