@@ -123,7 +123,29 @@ preflight() {
 # ---------------------------------------------------------------------------
 # Etapas (stubs — preenchidas nas próximas tarefas do plano)
 # ---------------------------------------------------------------------------
-step_terminal()  { step "Terminal (delegado ao meu-terminal)"; info "(em construção)"; }
+MEU_TERMINAL_URL="https://github.com/AlexsanderCallou/Meu-Terminal.git"
+
+step_terminal() {
+  step "Terminal (delegado ao meu-terminal)"
+  local cache="$HOME/.cache/meu-fedora" repo
+  repo="$cache/meu-terminal"
+  mkdir -p "$cache"
+  if [ -d "$repo/.git" ]; then
+    info "atualizando meu-terminal (git pull)"
+    git -C "$repo" pull --ff-only || warn "falha no git pull; usando a cópia atual"
+  else
+    info "clonando meu-terminal"
+    git clone --depth 1 "$MEU_TERMINAL_URL" "$repo" \
+      || { warn "falha ao clonar o meu-terminal; etapa do terminal pulada"; return 0; }
+  fi
+  if [ -f "$repo/script-linux.sh" ]; then
+    info "rodando o script-linux.sh (ele detecta o perfil desktop sozinho)"
+    ( cd "$repo" && bash script-linux.sh ) \
+      || warn "o script-linux.sh retornou erro; confira a saída acima"
+  else
+    warn "script-linux.sh não encontrado no meu-terminal; etapa pulada"
+  fi
+}
 step_dnf_apps()  { step "Programas — dnf (repos de terceiros)"; info "(em construção)"; }
 step_flatpaks()  { step "Programas — Flatpak";                  info "(em construção)"; }
 step_onedrive()  { step "OneDrive";                             info "(em construção)"; }
