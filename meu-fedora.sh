@@ -495,7 +495,46 @@ step_commands() {
   done
   info "Dica: rode 'clima' uma vez para configurar sua cidade."
 }
-step_snapshots() { step "Snapshots (snapper)";                  info "(em construção)"; }
+step_snapshots() {
+  step "Snapshots (snapper)"
+  if ! have snapper; then
+    if ask_yn "snapper não encontrado. Instalar?" s; then
+      as_root dnf install -y snapper || { warn "falha ao instalar o snapper"; return 0; }
+    else
+      info "ok, pulando os snapshots."
+      return 0
+    fi
+  fi
+  # Garante o config 'root'
+  if ! as_root snapper -c root get-config >/dev/null 2>&1; then
+    info "criando o config 'root' do snapper"
+    as_root snapper -c root create-config / \
+      || { warn "falha ao criar o config root; snapshots pulados."; return 0; }
+  fi
+  if ask_yn "Aplicar as regras de snapshot (timeline off; retenção 7d/3m/2a)?" s; then
+    as_root cp -a /etc/snapper/configs/root \
+      "/etc/snapper/configs/root.bak-$(date +%Y%m%d-%H%M%S)" 2>/dev/null || true
+    local kv
+    for kv in \
+      "TIMELINE_CREATE=no" \
+      "TIMELINE_CLEANUP=yes" \
+      "TIMELINE_LIMIT_HOURLY=0" \
+      "TIMELINE_LIMIT_DAILY=7" \
+      "TIMELINE_LIMIT_WEEKLY=0" \
+      "TIMELINE_LIMIT_MONTHLY=3" \
+      "TIMELINE_LIMIT_QUARTERLY=0" \
+      "TIMELINE_LIMIT_YEARLY=2" \
+      "NUMBER_CLEANUP=yes" \
+      "NUMBER_LIMIT=50" \
+      "NUMBER_LIMIT_IMPORTANT=10" \
+      "SPACE_LIMIT=0.5" \
+      "FREE_LIMIT=0.2"; do
+      as_root snapper -c root set-config "$kv" || warn "falha ao definir $kv"
+    done
+    info "regras aplicadas ao config 'root' (igual à máquina de referência)."
+    info "Snapshot manual quando quiser: sudo fedora-system-snapshot"
+  fi
+}
 step_hostname()  { step "Hostname";                             info "(em construção)"; }
 print_report()   { step "Concluído";                            info "(em construção)"; }
 
