@@ -55,7 +55,7 @@ Audacity, FreeCAD, OnlyOffice, VLC.
 
 **Ficam** (genéricos / config, sem segredo):
 - `reset-forticlient` — reinicia `systemd-resolved` + `forticlient`.
-- `clima` — clima (Open-Meteo); **perguntar a localização** (hoje fixo uma cidade).
+- `clima` — clima (Open-Meteo); **perguntar a localização** (hoje fixa no código).
 - `onedrive_tray` — tray do OneDrive; **instala + pergunta "login agora/depois"**.
 - `cheatsheet` — vira **esqueleto genérico**, listando só os comandos que o script
   instala (revisar entrada por entrada).
@@ -63,12 +63,12 @@ Audacity, FreeCAD, OnlyOffice, VLC.
   (recriar genérico; conteúdo exato a ler via sudo).
 
 **Saem** (conexão específica / pessoal / sem uso):
-- `anatel-rdp` (+ `-d`, `-s`, `-x`, `-vpn`) — RDP corporativo (servidor/domínio/usuário
+- `*-rdp` (+ `-d`, `-s`, `-x`, `-vpn`) — RDP corporativo (servidor/domínio/usuário
   específicos; senha vem do keyring).
 - `connect-ollama-local` — túnel SSH (usuário + IP de LAN específicos).
 - `ydotoold-start/status/stop`; `google-chrome-limited` (no-op); `clone` (não
   existe mais na máquina).
-- Seções do cheatsheet: **Deskflow** e **VPS / um VPS pessoal** (produção pessoal).
+- Seções do cheatsheet: compartilhamento de teclado/mouse e **VPS pessoal** (produção).
 
 ## Snapshots — replicar a CONFIGURAÇÃO (não os snapshots)
 
