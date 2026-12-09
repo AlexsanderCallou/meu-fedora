@@ -43,6 +43,20 @@ ensure_local_bin() {
   esac
 }
 
+rpm_have() { rpm -q "$1" >/dev/null 2>&1; }
+
+# write_repo <arquivo.repo> <conteúdo> — cria em /etc/yum.repos.d se não existir
+# (idempotente: mantém o que já estiver lá).
+write_repo() {
+  local dest="/etc/yum.repos.d/$1"
+  if [ -f "$dest" ]; then
+    info "repo $1 já presente (mantendo)"
+    return 0
+  fi
+  info "adicionando repo $1"
+  printf '%s\n' "$2" | as_root tee "$dest" >/dev/null
+}
+
 # ask_yn <pergunta> [default:s|n] -> 0 = sim, 1 = não. Enter = default.
 # Não-interativo (sem TTY) usa o default sem perguntar.
 ask_yn() {
@@ -146,7 +160,121 @@ step_terminal() {
     warn "script-linux.sh não encontrado no meu-terminal; etapa pulada"
   fi
 }
-step_dnf_apps()  { step "Programas — dnf (repos de terceiros)"; info "(em construção)"; }
+step_dnf_apps() {
+  step "Programas — dnf (repos de terceiros)"
+
+  # Google Chrome
+  if ask_yn "Instalar Google Chrome?" s; then
+    if rpm_have google-chrome-stable; then
+      info "Chrome já instalado"
+    else
+      write_repo google-chrome.repo '[google-chrome]
+name=google-chrome
+baseurl=https://dl.google.com/linux/chrome/rpm/stable/x86_64
+enabled=1
+gpgcheck=1
+gpgkey=https://dl.google.com/linux/linux_signing_key.pub'
+      as_root dnf install -y google-chrome-stable || warn "falha ao instalar o Chrome"
+    fi
+  fi
+
+  # Visual Studio Code
+  if ask_yn "Instalar Visual Studio Code?" s; then
+    if rpm_have code; then
+      info "VS Code já instalado"
+    else
+      as_root rpm --import https://packages.microsoft.com/keys/microsoft.asc \
+        || warn "falha ao importar a chave da Microsoft"
+      write_repo vscode.repo '[code]
+name=Visual Studio Code
+baseurl=https://packages.microsoft.com/yumrepos/vscode
+enabled=1
+autorefresh=1
+type=rpm-md
+gpgcheck=1
+gpgkey=https://packages.microsoft.com/keys/microsoft.asc'
+      as_root dnf install -y code || warn "falha ao instalar o VS Code"
+    fi
+  fi
+
+  # Docker CE
+  if ask_yn "Instalar Docker CE?" s; then
+    if rpm_have docker-ce; then
+      info "Docker já instalado"
+    else
+      write_repo docker-ce.repo '[docker-ce-stable]
+name=Docker CE Stable - $basearch
+baseurl=https://download.docker.com/linux/fedora/$releasever/$basearch/stable
+enabled=1
+gpgcheck=1
+gpgkey=https://download.docker.com/linux/fedora/gpg'
+      as_root dnf install -y docker-ce docker-ce-cli containerd.io \
+        docker-buildx-plugin docker-compose-plugin \
+        || warn "falha ao instalar o Docker"
+      as_root systemctl enable --now docker || warn "falha ao habilitar o serviço docker"
+      if ask_yn "Adicionar seu usuário ao grupo docker (usar sem sudo)?" s; then
+        as_root usermod -aG docker "$(id -un)" || warn "falha ao adicionar ao grupo docker"
+        warn "relogue para o grupo docker passar a valer."
+      fi
+    fi
+  fi
+
+  # cloudflared
+  if ask_yn "Instalar cloudflared?" n; then
+    if rpm_have cloudflared; then
+      info "cloudflared já instalado"
+    else
+      write_repo cloudflared.repo '[cloudflared-stable]
+name=cloudflared-stable
+baseurl=https://pkg.cloudflare.com/cloudflared/rpm
+enabled=1
+type=rpm
+gpgcheck=1
+gpgkey=https://pkg.cloudflare.com/cloudflare-ascii-pubkey.gpg'
+      as_root dnf install -y cloudflared || warn "falha ao instalar o cloudflared"
+    fi
+  fi
+
+  # AnyDesk
+  if ask_yn "Instalar AnyDesk?" n; then
+    if rpm_have anydesk; then
+      info "AnyDesk já instalado"
+    else
+      write_repo anydesk.repo '[anydesk]
+name=AnyDesk - Stable
+baseurl=https://rpm.anydesk.com/$basearch/
+enabled=1
+gpgcheck=1
+repo_gpgcheck=1
+gpgkey=https://keys.anydesk.com/repos/RPM-GPG-KEY'
+      as_root dnf install -y anydesk || warn "falha ao instalar o AnyDesk"
+    fi
+  fi
+
+  # FortiClient VPN — sem repo na máquina de referência (instalado de .rpm avulso).
+  # Usa o repo oficial do Fortinet; versão em FORTICLIENT_VER (há bug de digest
+  # em Fedora recente — a etapa é resiliente e aponta o download oficial).
+  if ask_yn "Instalar FortiClient VPN?" n; then
+    if rpm_have forticlient; then
+      info "FortiClient já instalado"
+    else
+      local fc_ver fc_url
+      fc_ver="${FORTICLIENT_VER:-7.4}"
+      fc_url="https://repo.fortinet.com/repo/forticlient/${fc_ver}/fedora/os/x86_64/fortinet.repo"
+      if as_root dnf config-manager addrepo --overwrite --from-repofile="$fc_url" 2>/dev/null \
+         || as_root dnf config-manager --add-repo "$fc_url" 2>/dev/null; then
+        if ! as_root dnf install -y forticlient; then
+          warn "FortiClient falhou (bug conhecido de digest em Fedora recente)."
+          warn "Baixe o .rpm em https://www.fortinet.com/support/product-downloads/linux"
+          as_root rm -f /etc/yum.repos.d/fortinet.repo 2>/dev/null || true
+        fi
+      else
+        warn "não consegui adicionar o repo do Fortinet."
+        warn "Baixe o .rpm em https://www.fortinet.com/support/product-downloads/linux"
+      fi
+    fi
+  fi
+}
 step_flatpaks()  { step "Programas — Flatpak";                  info "(em construção)"; }
 step_onedrive()  { step "OneDrive";                             info "(em construção)"; }
 step_kde()       { step "KDE / Plasma";                         info "(em construção)"; }
