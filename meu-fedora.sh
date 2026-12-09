@@ -311,7 +311,40 @@ step_flatpaks() {
     done
   fi
 }
-step_onedrive()  { step "OneDrive";                             info "(em construção)"; }
+step_onedrive() {
+  step "OneDrive"
+  if ask_yn "Instalar o OneDrive (cliente abraunegg)?" s; then
+    if rpm_have onedrive; then
+      info "onedrive já instalado"
+    else
+      as_root dnf install -y onedrive || { warn "falha ao instalar o onedrive"; return 0; }
+    fi
+  else
+    return 0
+  fi
+
+  # Default (Enter) = "depois": não forçamos login. O script nunca guarda credencial.
+  local when
+  when="$(ask_choice "Autenticar no OneDrive agora?" \
+    "depois — eu faço quando quiser" \
+    "agora — abre o fluxo de login no navegador")"
+  case "$when" in
+    agora*)
+      info "Autenticação interativa: vai mostrar uma URL; faça login no navegador"
+      info "e cole a resposta. (Depois do login ele começa a sincronizar.)"
+      onedrive || warn "autenticação não concluída; rode 'onedrive' quando quiser."
+      if ask_yn "Ativar a sincronização automática (serviço de usuário)?" s; then
+        systemctl --user enable --now onedrive \
+          || warn "ative depois com: systemctl --user enable --now onedrive"
+      fi
+      ;;
+    *)
+      info "Ok — login depois. Quando quiser: 'onedrive' para autenticar e"
+      info "'systemctl --user enable --now onedrive' para sincronizar."
+      ;;
+  esac
+  info "Bandeja (onedrive_tray): é um build manual, não vem em repo — veja o relatório."
+}
 step_kde()       { step "KDE / Plasma";                         info "(em construção)"; }
 step_commands()  { step "Comandos personalizados";              info "(em construção)"; }
 step_snapshots() { step "Snapshots (snapper)";                  info "(em construção)"; }
