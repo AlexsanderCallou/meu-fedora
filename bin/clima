@@ -1,0 +1,164 @@
+#!/usr/bin/env python3
+"""Clima atual e previsão para a sua cidade (Open-Meteo).
+
+Genérico/sem dados pessoais: a localização fica em
+~/.config/meu-fedora/clima.env (LAT, LON, TZ, PLACE). Na primeira execução
+(num terminal) pergunta a cidade e geocodifica; defina CLIMA_CITY para
+reconfigurar, ou edite o arquivo à mão.
+"""
+
+import json
+import os
+import sys
+import urllib.parse
+import urllib.request
+from datetime import datetime
+
+CONFIG = os.path.expanduser("~/.config/meu-fedora/clima.env")
+
+WMO = {
+    0: "céu limpo", 1: "predominantemente limpo", 2: "parcialmente nublado",
+    3: "nublado", 45: "neblina", 48: "neblina com geada", 51: "garoa leve",
+    53: "garoa", 55: "garoa forte", 56: "garoa congelante",
+    57: "garoa congelante forte", 61: "chuva leve", 63: "chuva",
+    65: "chuva forte", 66: "chuva congelante leve", 67: "chuva congelante",
+    71: "neve leve", 73: "neve", 75: "neve forte", 77: "grãos de neve",
+    80: "pancadas leves", 81: "pancadas", 82: "pancadas fortes",
+    85: "pancadas de neve leves", 86: "pancadas de neve", 95: "trovoada",
+    96: "trovoada com granizo", 99: "trovoada forte",
+}
+
+
+def condicao(codigo):
+    return WMO.get(codigo, f"código {codigo}")
+
+
+def hora(ts):
+    return ts[11:16]
+
+
+def dia(ts):
+    return datetime.fromisoformat(ts).strftime("%d/%m")
+
+
+def load_config():
+    cfg = {}
+    try:
+        with open(CONFIG) as fh:
+            for line in fh:
+                line = line.strip()
+                if not line or line.startswith("#") or "=" not in line:
+                    continue
+                k, v = line.split("=", 1)
+                cfg[k.strip()] = v.strip()
+    except FileNotFoundError:
+        pass
+    return cfg
+
+
+def save_config(lat, lon, tz, place):
+    os.makedirs(os.path.dirname(CONFIG), exist_ok=True)
+    with open(CONFIG, "w") as fh:
+        fh.write(f"LAT={lat}\nLON={lon}\nTZ={tz}\nPLACE={place}\n")
+
+
+def geocode(city):
+    url = "https://geocoding-api.open-meteo.com/v1/search?" + urllib.parse.urlencode(
+        {"name": city, "count": 1, "language": "pt", "format": "json"}
+    )
+    with urllib.request.urlopen(url, timeout=15) as r:
+        data = json.load(r)
+    results = data.get("results") or []
+    if not results:
+        return None
+    g = results[0]
+    place = g["name"]
+    if g.get("admin1"):
+        place += f", {g['admin1']}"
+    if g.get("country_code"):
+        place += f" ({g['country_code']})"
+    return g["latitude"], g["longitude"], g.get("timezone", "auto"), place
+
+
+def ensure_location(cfg):
+    city = os.environ.get("CLIMA_CITY")
+    if not city and cfg.get("LAT") and cfg.get("LON"):
+        return cfg["LAT"], cfg["LON"], cfg.get("TZ", "auto"), cfg.get("PLACE", "")
+    if not city:
+        if not sys.stdin.isatty():
+            print(
+                "clima: não configurado. Rode num terminal para informar a cidade, "
+                f"ou edite {CONFIG} (LAT/LON/TZ/PLACE).",
+                file=sys.stderr,
+            )
+            sys.exit(1)
+        city = input("Sua cidade (ex.: Recife): ").strip()
+    if not city:
+        print("clima: cidade vazia.", file=sys.stderr)
+        sys.exit(1)
+    try:
+        geo = geocode(city)
+    except Exception as erro:
+        print(f"clima: falha ao geocodificar ({erro})", file=sys.stderr)
+        sys.exit(1)
+    if not geo:
+        print(f"clima: cidade não encontrada: {city}", file=sys.stderr)
+        sys.exit(1)
+    lat, lon, tz, place = geo
+    save_config(lat, lon, tz, place)
+    print(f"clima: localização salva ({place}) em {CONFIG}", file=sys.stderr)
+    return lat, lon, tz, place
+
+
+def main():
+    lat, lon, tz, place = ensure_location(load_config())
+    url = "https://api.open-meteo.com/v1/forecast?" + urllib.parse.urlencode(
+        {
+            "latitude": lat,
+            "longitude": lon,
+            "current": "temperature_2m,apparent_temperature,relative_humidity_2m,"
+            "precipitation,weather_code,wind_speed_10m",
+            "daily": "weather_code,temperature_2m_max,temperature_2m_min,"
+            "precipitation_probability_max,sunrise,sunset",
+            "timezone": tz or "auto",
+            "forecast_days": 2,
+        }
+    )
+    try:
+        with urllib.request.urlopen(url, timeout=15) as r:
+            dados = json.load(r)
+    except Exception as erro:
+        print(f"clima: falha ao consultar a Open-Meteo ({erro})", file=sys.stderr)
+        return 1
+
+    atual = dados["current"]
+    diario = dados["daily"]
+
+    print(f"{place or 'Local'} — {dia(atual['time'])} {hora(atual['time'])}")
+    print(
+        f"Agora: {atual['temperature_2m']:.1f}°C "
+        f"(sensação {atual['apparent_temperature']:.1f}°C) · "
+        f"{condicao(atual['weather_code'])}"
+    )
+    print(
+        f"Umidade {atual['relative_humidity_2m']}% · "
+        f"vento {atual['wind_speed_10m']} km/h · "
+        f"chuva {atual['precipitation']:.1f} mm"
+    )
+
+    rotulos = ["Hoje", "Amanhã"]
+    for i in range(min(2, len(diario["time"]))):
+        print(
+            f"{rotulos[i]}: {diario['temperature_2m_min'][i]:.0f}°C a "
+            f"{diario['temperature_2m_max'][i]:.0f}°C · "
+            f"{condicao(diario['weather_code'][i])} · "
+            f"chuva {diario['precipitation_probability_max'][i]}% · "
+            f"sol {hora(diario['sunrise'][i])}–{hora(diario['sunset'][i])}"
+        )
+
+    print("Fonte: Open-Meteo.com")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

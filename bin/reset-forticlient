@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+set -e
+
+echo "Reiniciando DNS..."
+sudo systemctl restart systemd-resolved
+
+echo "Reiniciando FortiClient..."
+sudo systemctl restart forticlient
+
+echo "Serviços reiniciados."

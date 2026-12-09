@@ -324,6 +324,36 @@ step_flatpaks() {
     done
   fi
 }
+ONEDRIVE_TRAY_URL="https://github.com/DanielBorgesOliveira/onedrive_tray.git"
+
+# Compila o onedrive_tray (GPLv3, de DanielBorgesOliveira) a partir do upstream e
+# instala em ~/.local/bin. Precisa de Qt5 + ferramentas de build.
+build_onedrive_tray() {
+  local deps src qmake bin
+  deps="gcc-c++ make qt5-qtbase-devel"
+  info "instalando dependências de build do tray (Qt5): $deps"
+  as_root dnf install -y $deps || { warn "falha ao instalar deps do tray"; return 1; }
+  src="$HOME/.cache/meu-fedora/onedrive_tray"
+  mkdir -p "$(dirname "$src")"
+  if [ -d "$src/.git" ]; then
+    git -C "$src" pull --ff-only || warn "git pull do onedrive_tray falhou; usando cópia atual"
+  else
+    git clone --depth 1 "$ONEDRIVE_TRAY_URL" "$src" \
+      || { warn "falha ao clonar o onedrive_tray"; return 1; }
+  fi
+  qmake="qmake"
+  have qmake-qt5 && qmake="qmake-qt5"
+  mkdir -p "$src/build"
+  ( cd "$src/build" && "$qmake" ../systray.pro && make -j"$(nproc 2>/dev/null || echo 2)" ) \
+    || { warn "falha ao compilar o onedrive_tray"; return 1; }
+  bin="$(find "$src/build" -maxdepth 1 -type f -perm -u+x \
+        \( -name onedrive_tray -o -name systray \) 2>/dev/null | head -1)"
+  [ -n "$bin" ] || { warn "binário do tray não encontrado após o build"; return 1; }
+  ensure_local_bin
+  install -m 0755 "$bin" "$HOME/.local/bin/onedrive_tray"
+  info "onedrive_tray instalado em ~/.local/bin/onedrive_tray"
+}
+
 step_onedrive() {
   step "OneDrive"
   if ask_yn "Instalar o OneDrive (cliente abraunegg)?" s; then
@@ -356,7 +386,12 @@ step_onedrive() {
       info "'systemctl --user enable --now onedrive' para sincronizar."
       ;;
   esac
-  info "Bandeja (onedrive_tray): é um build manual, não vem em repo — veja o relatório."
+  # Bandeja onedrive_tray (opcional) — compila do upstream GPLv3
+  if ask_yn "Compilar e instalar a bandeja onedrive_tray (upstream GPLv3, precisa de Qt5)?" n; then
+    build_onedrive_tray || warn "bandeja não instalada; dá pra tentar de novo depois."
+  else
+    info "Bandeja onedrive_tray pulada (opcional)."
+  fi
 }
 # Imprime os números dos containments de desktop (formfactor=0 e com papel de
 # parede) — cobre Folder View e Desktop, em qualquer tela/atividade, e ignora
@@ -433,7 +468,33 @@ step_kde() {
     fi
   fi
 }
-step_commands()  { step "Comandos personalizados";              info "(em construção)"; }
+step_commands() {
+  step "Comandos personalizados (~/.local/bin)"
+  ensure_local_bin
+  local here f base
+  here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+  if [ ! -d "$here/bin" ]; then
+    warn "pasta bin/ não encontrada ($here/bin); etapa pulada"
+    return 0
+  fi
+  for f in "$here"/bin/*; do
+    [ -f "$f" ] || continue
+    base="$(basename "$f")"
+    if [ "$base" = "fedora-system-snapshot" ]; then
+      # Snapshot do sistema roda via snapper (root) — vai pra /usr/local/bin.
+      as_root cp -a "/usr/local/bin/$base" "/usr/local/bin/$base.bak-$(date +%Y%m%d-%H%M%S)" 2>/dev/null || true
+      as_root install -m 0755 "$f" "/usr/local/bin/$base" \
+        && info "instalado (root): /usr/local/bin/$base" \
+        || warn "falha ao instalar $base em /usr/local/bin"
+      continue
+    fi
+    backup_file "$HOME/.local/bin/$base"
+    install -m 0755 "$f" "$HOME/.local/bin/$base" \
+      && info "instalado: ~/.local/bin/$base" \
+      || warn "falha ao instalar $base"
+  done
+  info "Dica: rode 'clima' uma vez para configurar sua cidade."
+}
 step_snapshots() { step "Snapshots (snapper)";                  info "(em construção)"; }
 step_hostname()  { step "Hostname";                             info "(em construção)"; }
 print_report()   { step "Concluído";                            info "(em construção)"; }

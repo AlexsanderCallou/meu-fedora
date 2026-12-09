@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+
+cat <<'EOF'
+COMANDOS DO MEU-FEDORA
+======================
+
+reset-forticlient       Reinicia systemd-resolved e FortiClient (sudo)
+clima                   Clima e previsão da sua cidade (Open-Meteo);
+                        na 1ª vez pergunta a cidade e salva a localização
+fedora-system-snapshot  Tira um snapshot do sistema (snapper), root-only
+cheatsheet              Mostra esta lista
+
+onedrive_tray           Bandeja do OneDrive — projeto GPLv3 de
+                        DanielBorgesOliveira (github.com/DanielBorgesOliveira/
+                        onedrive_tray); instalada só se você optar por compilá-la
+EOF
