@@ -150,7 +150,7 @@ preflight() {
 }
 
 # ---------------------------------------------------------------------------
-# Etapas (stubs — preenchidas nas próximas tarefas do plano)
+# Etapas (uma função por etapa; main() as chama na ordem)
 # ---------------------------------------------------------------------------
 MEU_TERMINAL_URL="https://github.com/AlexsanderCallou/Meu-Terminal.git"
 
