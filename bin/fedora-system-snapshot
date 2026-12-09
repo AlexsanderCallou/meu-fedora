@@ -1,0 +1,61 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+umask 077
+
+# Snapshot do sistema: copia os dotfiles do usuário para um diretório mantido
+# pelo root e cria um snapshot Btrfs via snapper. Rode com sudo.
+# Genérico: resolve o usuário/HOME de quem chamou (nada chumbado).
+
+TARGET_USER="${SUDO_USER:-$(id -un)}"
+USER_HOME="$(getent passwd "$TARGET_USER" | cut -d: -f6)"
+BASE="/var/lib/system-config-backup"
+DEST="$BASE/$TARGET_USER"
+STAMP="$BASE/.last-successful-run"
+TODAY="$(date +%F)"
+
+[ -n "$USER_HOME" ] || { echo "Nao consegui resolver o HOME de $TARGET_USER" >&2; exit 1; }
+
+# Evita execucoes simultaneas
+exec 9>/run/lock/fedora-system-snapshot.lock
+flock -n 9 || exit 1
+
+# Evita dois snapshots automaticos no mesmo dia
+if [[ "${1:-}" != "--force" &&
+      -f "$STAMP" &&
+      "$(cat "$STAMP")" == "$TODAY" ]]; then
+    echo "Snapshot de hoje ja foi criado."
+    exit 0
+fi
+
+# Verifica a origem antes de copiar
+[[ -d "$USER_HOME/.config" ]] || {
+    echo "Diretorio de configuracoes nao encontrado!" >&2
+    exit 1
+}
+
+mkdir -p "$DEST"
+chmod 700 "$BASE"
+
+echo "Copiando configuracoes do usuario..."
+
+rsync -aAX --numeric-ids --delete \
+  --exclude='/.cache/' \
+  --exclude='/.npm/' \
+  --exclude='/.local/share/Trash/' \
+  --exclude='/.var/app/*/cache/' \
+  --exclude='/.var/app/*/.cache/' \
+  --include='/.*/' \
+  --include='/.*' \
+  --exclude='/*' \
+  "$USER_HOME/" "$DEST/"
+
+echo "Criando snapshot Btrfs..."
+
+snapper -c root create \
+  --type single \
+  --cleanup-algorithm timeline \
+  --description "Fedora KDE + configuracoes - $TODAY"
+
+printf '%s\n' "$TODAY" > "$STAMP"
+
+echo "Snapshot criado com sucesso: $TODAY"
