@@ -292,7 +292,6 @@ gpgkey=https://keys.anydesk.com/repos/RPM-GPG-KEY'
 }
 FLATPAK_APPS=(
   com.bitwarden.desktop                       # Bitwarden
-  com.discordapp.Discord                       # Discord
   com.github.IsmaelMartinez.teams_for_linux    # Teams (teams-for-linux)
   com.spotify.Client                           # Spotify
   com.usebottles.bottles                       # Bottles
@@ -325,6 +324,58 @@ step_flatpaks() {
       fi
     done
   fi
+}
+
+# Discord — Phoenix (RPM nativo em Rust, novidade de 2026) OU Flatpak (Flathub,
+# cliente clássico em Electron). O endpoint stable oficial de .rpm já aponta pro
+# Phoenix; override por DISCORD_RPM_URL se precisar. Enter = Phoenix.
+DISCORD_RPM_URL="${DISCORD_RPM_URL:-https://discord.com/api/download?platform=linux&format=rpm}"
+
+step_discord() {
+  step "Discord"
+  local escolha tmp
+  escolha="$(ask_choice "Como instalar o Discord?" \
+    "Phoenix (RPM nativo em Rust, novidade)" \
+    "Flatpak (Flathub, cliente clássico)" \
+    "Pular (não instalar)")"
+  case "$escolha" in
+    Phoenix*)
+      if rpm_have discord; then
+        info "Discord (RPM) já instalado"
+      elif flatpak info com.discordapp.Discord >/dev/null 2>&1; then
+        info "Discord já instalado via Flatpak; pulando o RPM"
+      else
+        tmp="$(mktemp -d)"
+        info "baixando o Discord Phoenix (RPM)"
+        if curl -fSL --retry 2 -o "$tmp/Discord.rpm" "$DISCORD_RPM_URL"; then
+          as_root dnf install -y "$tmp/Discord.rpm" || warn "falha ao instalar o Discord Phoenix"
+        else
+          warn "falha ao baixar o Discord Phoenix"
+          warn "Baixe o .rpm em: $DISCORD_RPM_URL"
+        fi
+        rm -rf "$tmp"
+      fi
+      ;;
+    Flatpak*)
+      if ! have flatpak; then
+        warn "flatpak ausente; não dá pra instalar o Discord por Flatpak"
+      elif flatpak info com.discordapp.Discord >/dev/null 2>&1; then
+        info "Discord (Flatpak) já instalado"
+      elif rpm_have discord; then
+        info "Discord já instalado via RPM; pulando o Flatpak"
+      else
+        info "garantindo o remote Flathub"
+        as_root flatpak remote-add --if-not-exists flathub \
+          https://dl.flathub.org/repo/flathub.flatpakrepo || warn "falha ao adicionar o Flathub"
+        info "instalando com.discordapp.Discord"
+        as_root flatpak install -y flathub com.discordapp.Discord \
+          || warn "falha ao instalar o Discord (Flatpak)"
+      fi
+      ;;
+    *)
+      info "Discord: pulado"
+      ;;
+  esac
 }
 ONEDRIVE_TRAY_URL="https://github.com/DanielBorgesOliveira/onedrive_tray.git"
 
@@ -588,6 +639,7 @@ main() {
   step_terminal
   step_dnf_apps
   step_flatpaks
+  step_discord
   step_onedrive
   step_kde
   step_commands

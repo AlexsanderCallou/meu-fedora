@@ -37,16 +37,18 @@ bash meu-fedora.sh
 2. **Terminal** — clona e roda o `meu-terminal` (`script-linux.sh`).
 3. **Programas (dnf)** — Chrome, VS Code, Docker CE, cloudflared, AnyDesk,
    FortiClient (cada um opcional, via repo oficial).
-4. **Flatpaks** — Bitwarden, Discord, Teams, Spotify, Bottles, Podman Desktop,
+4. **Flatpaks** — Bitwarden, Teams, Spotify, Bottles, Podman Desktop,
    Audacity, FreeCAD, OnlyOffice, VLC (lista editável).
-5. **OneDrive** — instala o cliente; login opcional (default: depois). A bandeja
+5. **Discord** — escolha na hora: **Phoenix** (RPM nativo em Rust, novidade) ou
+   **Flatpak** (Flathub, cliente clássico), ou pular. Default (Enter) = Phoenix.
+6. **OneDrive** — instala o cliente; login opcional (default: depois). A bandeja
    (`onedrive_tray`) é compilada do upstream só se você quiser.
-6. **KDE/Plasma** — tema **Breeze Dark** e papel de parede via **Wallhaven**
+7. **KDE/Plasma** — tema **Breeze Dark** e papel de parede via **Wallhaven**
    (pergunta o termo de busca).
-7. **Comandos** — instala em `~/.local/bin`: `reset-forticlient`, `clima`,
+8. **Comandos** — instala em `~/.local/bin`: `reset-forticlient`, `clima`,
    `cheatsheet` e o `fedora-system-snapshot` (em `/usr/local/bin`).
-8. **Snapshots** — aplica regras do `snapper` (timeline off; retenção 7d/3m/2a).
-9. **Hostname** — pergunta (default: não mexe).
+9. **Snapshots** — aplica regras do `snapper` (timeline off; retenção 7d/3m/2a).
+10. **Hostname** — pergunta (default: não mexe).
 10. **Relatório** — resume os próximos passos (reiniciar `plasmashell`, logins
     pendentes, drivers etc.).
 

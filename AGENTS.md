@@ -79,8 +79,12 @@ Perguntado na hora (não versionado): git `user.email` (no passo do terminal),
 - Programas de terceiros habituais (repos próprios): **Google Chrome**,
   **VS Code**, **Docker CE**, **AnyDesk**, **cloudflared**, **FortiClient**.
   (NVIDIA = driver → pré-requisito manual; Steam não instalado → fora.)
-- Flatpaks habituais: Bitwarden, Discord, Teams, Spotify, Bottles, Podman
+- Flatpaks habituais: Bitwarden, Teams, Spotify, Bottles, Podman
   Desktop, Audacity, FreeCAD, OnlyOffice, VLC.
+- **Discord**: etapa própria (não é mais só Flatpak). Pergunta na hora entre
+  **Phoenix** (RPM nativo em Rust, novidade; endpoint stable oficial de `.rpm`,
+  em `DISCORD_RPM_URL`) e **Flatpak** (Flathub, cliente clássico), ou pular —
+  default (Enter) = Phoenix.
 - Node via **asdf**; terminal **zsh + Oh My Zsh (MTSH)** — herdados do
   meu-terminal.
 
