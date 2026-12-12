@@ -523,6 +523,60 @@ step_kde() {
     fi
   fi
 }
+
+# Aplica o atalho de uma ação do KWin via KGlobalAccel. flags=4 = aplica e
+# persiste. Flags literais (não usar variável com word-splitting: o gdbus
+# reparte errado e cai no "usage"). Uso: kwin_set_shortcut '<actionId>' '<keys>'.
+kwin_set_shortcut() {
+  gdbus call --session --dest org.kde.kglobalaccel --object-path /kglobalaccel \
+    --method org.kde.KGlobalAccel.setShortcutKeys "$1" "$2" 4 >/dev/null 2>&1
+}
+
+# Troca de áreas de trabalho com Meta+Tab em ciclo infinito (dá a volta),
+# liberando Alt+Tab só para o seletor de janelas. Opt-in (gosto do dono).
+# Editar o kglobalshortcutsrc com a sessão rodando é sobrescrito pelo KWin em
+# memória; por isso os atalhos vão via D-Bus (KGlobalAccel, flags=4), que aplica
+# e persiste. O RollOverDesktops vai no kwinrc + KWin.reconfigure.
+step_kwin_shortcuts() {
+  step "KWin — troca de áreas de trabalho (Meta+Tab)"
+  if [ "${IS_KDE:-0}" != "1" ]; then
+    warn "ambiente não-KDE; etapa do KWin pulada"
+    return 0
+  fi
+  if ! ask_yn "Trocar de área com Meta+Tab em ciclo (volta no fim)? Alt+Tab fica só p/ janelas." s; then
+    return 0
+  fi
+
+  backup_file "$HOME/.config/kglobalshortcutsrc"
+  backup_file "$HOME/.config/kwinrc"
+
+  # 1) RollOverDesktops=true — sem isso, "próxima/anterior área" trava na ponta.
+  if have kwriteconfig6; then
+    kwriteconfig6 --file kwinrc --group Windows --key RollOverDesktops true \
+      || warn "kwriteconfig falhou (RollOverDesktops)"
+  else
+    warn "kwriteconfig6 ausente; RollOverDesktops não ligado."
+  fi
+
+  # 2) Atalhos via D-Bus. Códigos Qt: Alt+Tab=150994945, Meta+Tab=285212673,
+  #    Alt+Shift+Tab=184549377, Meta+Shift+Tab=318767105.
+  if have gdbus && [ -n "${DBUS_SESSION_BUS_ADDRESS:-}" ]; then
+    kwin_set_shortcut "['kwin','Switch to Next Desktop','KWin','Switch to Next Desktop']" "[([285212673,0,0,0],)]" \
+      || warn "D-Bus falhou (Switch to Next Desktop)"
+    kwin_set_shortcut "['kwin','Switch to Previous Desktop','KWin','Switch to Previous Desktop']" "[([318767105,0,0,0],)]" \
+      || warn "D-Bus falhou (Switch to Previous Desktop)"
+    kwin_set_shortcut "['kwin','Walk Through Windows','KWin','Walk Through Windows']" "[([150994945,0,0,0],)]" \
+      || warn "D-Bus falhou (Walk Through Windows)"
+    kwin_set_shortcut "['kwin','Walk Through Windows (Reverse)','KWin','Walk Through Windows (Reverse)']" "[([184549377,0,0,0],)]" \
+      || warn "D-Bus falhou (Walk Through Windows (Reverse))"
+    gdbus call --session --dest org.kde.KWin --object-path /KWin --method org.kde.KWin.reconfigure >/dev/null 2>&1 \
+      || warn "D-Bus falhou (KWin.reconfigure)"
+    info "Meta+Tab / Meta+Shift+Tab trocam de área em ciclo; Alt+Tab = seletor de janelas."
+  else
+    warn "sem sessão D-Bus ativa (gdbus): atalhos não aplicados ao vivo."
+    warn "rode dentro da sessão do Plasma; ou aplique à mão e relogue."
+  fi
+}
 step_commands() {
   step "Comandos personalizados (~/.local/bin)"
   ensure_local_bin
@@ -642,6 +696,7 @@ main() {
   step_discord
   step_onedrive
   step_kde
+  step_kwin_shortcuts
   step_commands
   step_snapshots
   step_hostname
