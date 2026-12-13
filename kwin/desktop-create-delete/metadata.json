@@ -1,0 +1,12 @@
+{
+    "KPlugin": {
+        "Id": "desktop-create-delete",
+        "Name": "Desktop Create/Delete Shortcuts",
+        "Description": "Ctrl+Meta+Up creates a new virtual desktop; Ctrl+Meta+Down removes the current one, moving its windows to the previous desktop",
+        "Version": "1.0",
+        "License": "GPL-2.0-or-later"
+    },
+    "KPackageStructure": "KWin/Script",
+    "X-Plasma-API": "javascript",
+    "X-Plasma-MainScript": "code/main.js"
+}

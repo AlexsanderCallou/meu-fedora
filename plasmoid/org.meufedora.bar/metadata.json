@@ -1,0 +1,14 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [ { "Name": "meu-fedora" } ],
+        "Category": "Windows and Tasks",
+        "Description": "Áreas de trabalho, relógio com clima e CPU/RAM para a barra do meu-fedora",
+        "Icon": "view-list-details",
+        "Id": "org.meufedora.bar",
+        "License": "GPL-2.0-or-later",
+        "Name": "meu-fedora bar",
+        "Version": "2.0"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

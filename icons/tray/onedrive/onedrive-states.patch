@@ -1,0 +1,205 @@
+--- a/systray.qrc
++++ b/systray.qrc
+@@ -2,5 +2,6 @@
+     <qresource prefix="/">
+         <file>images/OneDrive.svg</file>
+         <file>images/OneDrive-sync.svg</file>
++        <file>images/OneDrive-stopped.svg</file>
+     </qresource>
+ </RCC>
+--- a/window.h
++++ b/window.h
+@@ -62,7 +62,7 @@
+     void openFolder();
+     void restart();
+     void suspend();
+-    void changeTrayIcon(bool forceChange, bool sync);
++    void changeTrayIcon();
+     void quit();
+     void about();
+     void createConfigurationGroupBox();
+--- a/window.cpp
++++ b/window.cpp
+@@ -42,6 +42,7 @@
+ 
+     createMessageGroupBox();
+     createActions();
++    process = new QProcess(this);
+     createTrayIcon();
+ 
+     QVBoxLayout *mainLayout = new QVBoxLayout;
+@@ -60,8 +61,6 @@
+ void Window::execute(QString onedrive_path, QString onedrive_arguments)
+ // Execute the OneDrive service
+ {
+-    process = new QProcess();
+-
+     if (onedrive_path.isEmpty())
+ 	    onedrive_path = QString("onedrive");
+ 
+@@ -79,10 +78,18 @@
+     process->setProgram(onedrive_path);
+     process->setArguments(arguments);
+ 
+-    process->start();
+-
++    connect(process, &QProcess::stateChanged, this, [this](QProcess::ProcessState state) {
++        const bool running = state == QProcess::Running;
++        if (!running)
++            isSyncing = false;
++        suspendAction->setVisible(running);
++        restartAction->setVisible(state == QProcess::NotRunning);
++        statusAction->setText(running ? tr("OneDrive is running") : tr("OneDrive is stopped"));
++        changeTrayIcon();
++    });
+     QObject::connect(process, SIGNAL(readyReadStandardOutput()),this, SLOT(readStdOutput()) );
+     QObject::connect(process, SIGNAL(readyReadStandardError()),this, SLOT(readStdError()) );
++    process->start();
+ }
+ 
+ void Window::openFolder()
+@@ -124,11 +131,6 @@
+ {
+     process->terminate(); // Kill process.
+     process->waitForFinished(); // Wait for process finish
+-    restartAction->setVisible(true);
+-    suspendAction->setVisible(false);
+-    isSyncing =false;
+-    changeTrayIcon(true, false);
+-
+     statusAction->setText(tr("Synchronization suspended"));
+     eventsInfo(tr("Synchronization suspended"));
+ }
+@@ -137,9 +139,6 @@
+ // Restart OneDrive
+ {
+     process->start(); // Start the process.
+-    suspendAction->setVisible(true);
+-    restartAction->setVisible(false);
+-
+     eventsInfo(tr("Synchronization restarted"));
+ }
+ 
+@@ -147,7 +146,7 @@
+ // Slot function to define the icon of the tray icon
+ {
+     appConfig->iconColor = color;
+-    changeTrayIcon(true, false);
++    changeTrayIcon();
+ }
+ 
+ void Window::moreColors()
+@@ -157,37 +156,24 @@
+     if (mcd->exec())
+     {
+         appConfig->iconColor = mcd->colorValidated();
+-        changeTrayIcon(true, false);
++        changeTrayIcon();
+     }
+ }
+ 
+-void Window::changeTrayIcon(bool forceChange, bool sync)
+-// Change the icon of the tray icon depending on the context (is sincing or not)
+-{
+-    // do not change the tray icon if is currently syncing and continue to sync
+-    if (forceChange || !(isSyncing && sync))
+-    {
+-        if (sync || (isSyncing && forceChange))
+-            *currentIconPath = IconInfo::syncingOnedriveIconPathName();
+-        else
+-            *currentIconPath = IconInfo::onedriveIconPathName();
+-        trayIcon->setIcon(IconInfo::changeColorIcon(*currentIconPath, appConfig->iconColor));
+-        saveSettings();
+-    }
++void Window::changeTrayIcon()
++{
++    if (process->state() != QProcess::Running)
++        *currentIconPath = QStringLiteral(":/images/OneDrive-stopped.svg");
++    else if (isSyncing)
++        *currentIconPath = IconInfo::syncingOnedriveIconPathName();
++    else
++        *currentIconPath = IconInfo::onedriveIconPathName();
++    trayIcon->setIcon(IconInfo::changeColorIcon(*currentIconPath, appConfig->iconColor));
++    saveSettings();
+ }
+ 
+ void Window::readStdOutput()
+-// Slot fonction used to read the informations of the standard output and to process the informations
+-{
+-    bool syncCompleted(false);
+-
+-    if (!isSyncing)
+-    {
+-        statusAction->setText(tr("Synchronizing..."));
+-        changeTrayIcon(false, true);
+-        isSyncing = true;
+-    }
+-
++{
+     QByteArray strdata = process->readAllStandardOutput();
+     *stdOutputString = *stdOutputString + QString(strdata);
+ 
+@@ -205,6 +191,17 @@
+ #endif
+         for (int i = 0; i < listLine.size(); i++)
+         {
++            bool syncCompleted = false;
++            const QString &line = listLine[i];
++            if (!isSyncing && (line.startsWith("Starting a sync with Microsoft OneDrive") ||
++                               line.startsWith("Syncing changes from Microsoft OneDrive") ||
++                               line.startsWith("Uploading ") || line.startsWith("Downloading ")))
++            {
++                isSyncing = true;
++                statusAction->setText(tr("Synchronizing..."));
++                changeTrayIcon();
++            }
++
+             // For debugging, you can de-comment the line under to see all the messages in the recent events window
+             // eventsInfo(listLine[i]);
+ 
+@@ -221,7 +218,9 @@
+                 syncCompleted = true;
+             }
+             // Sync is completed
+-            else if (listLine[i].contains("Sync with OneDrive is complete") ||
++            else if (line.contains("Sync with OneDrive is complete") ||
++                     line.contains("Sync with Microsoft OneDrive is complete") ||
++                     line.contains("Sync with Microsoft OneDrive has completed") ||
+                      listLine[i].contains("Monitored directory removed"))
+                 syncCompleted = true;
+             // Create local directory
+@@ -292,11 +291,11 @@
+             if (!operation.isEmpty())
+                 eventsOperation(operation, fileName);
+ 
+-            if (syncCompleted)
+-            {
++            if (syncCompleted && isSyncing)
++            {
++                isSyncing = false;
+                 statusAction->setText(tr("Sync complete"));
+-                changeTrayIcon(false, false);
+-                isSyncing = false;
++                changeTrayIcon();
+             }
+ 
+             operation = "";
+@@ -537,17 +536,7 @@
+ 
+     trayIcon = new QSystemTrayIcon(this);
+     currentIconPath = new QString;
+-    changeTrayIcon(true, false);
+-
+-    QString iconPath;
+-    if (QPalette().color(QPalette::WindowText).value() > QPalette().color(QPalette::Window).value()) {
+-        // Dark theme.
+-        iconPath = ":/images/onedrive-grey.png";
+-    } else {
+-        iconPath = ":/images/onedrive-blue.png";
+-    }
+-
+-    trayIcon = new QSystemTrayIcon(QIcon(/*":/images/onedrive-blue.png"*/iconPath), this);
++    changeTrayIcon();
+ 
+     trayIcon->setContextMenu(trayIconMenu);
+     trayIcon->show();

@@ -1,0 +1,14 @@
+[Icon Theme]
+Name=meu-fedora-line
+Comment=Ícones de linha do meu-fedora (estilo Omarchy/Waybar)
+Inherits=breeze-dark
+FollowsColorScheme=true
+
+Directories=status/22
+
+[status/22]
+Size=22
+Context=Status
+Type=Scalable
+MinSize=16
+MaxSize=512

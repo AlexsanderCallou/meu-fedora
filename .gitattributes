@@ -1,0 +1,2 @@
+# Preserva o contexto do upstream, que mistura arquivos CRLF e LF.
+icons/tray/onedrive/onedrive-states.patch -text whitespace=-trailing-space,-space-before-tab

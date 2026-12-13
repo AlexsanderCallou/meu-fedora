@@ -1,0 +1,12 @@
+{
+    "KPlugin": {
+        "Id": "custom-tile-60-40",
+        "Name": "Custom Tile 60/40",
+        "Description": "Tiles ultrawide outputs 60/40 and standard outputs 50/50, moving windows across outputs at the edges, with gaps; Meta+PgUp maximizes keeping the gap",
+        "Version": "2.1",
+        "License": "GPL-2.0-or-later"
+    },
+    "KPackageStructure": "KWin/Script",
+    "X-Plasma-API": "javascript",
+    "X-Plasma-MainScript": "code/main.js"
+}

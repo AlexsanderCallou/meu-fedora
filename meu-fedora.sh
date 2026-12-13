@@ -32,7 +32,9 @@ as_root() {
 }
 
 backup_file() {  # backup_file <arquivo> — copia com timestamp se já existir
-  [ -e "$1" ] && cp -a "$1" "$1.bak-$(date +%Y%m%d-%H%M%S)"
+  if [ -e "$1" ]; then
+    cp -a -- "$1" "$1.bak-$(date +%Y%m%d-%H%M%S-%N)"
+  fi
 }
 
 ensure_local_bin() {
@@ -112,24 +114,38 @@ ask_text() {
 # ---------------------------------------------------------------------------
 # Detecção / pré-requisitos (etapa 0)
 # ---------------------------------------------------------------------------
-IS_FEDORA=0
-IS_KDE=0
+APPLY_PLASMA_THEME=0
 REPORT_PLASMA=0   # 1 se mexemos no tema/wallpaper (precisa reiniciar o plasmashell)
 REPORT_DOCKER=0   # 1 se adicionamos ao grupo docker (precisa relogar)
+TILE_GAP=8             # gap do tiling (px); definido no step_kwin_vibe
+PANEL_HEIGHT=""        # preserva a altura se o usuário pular o ajuste
 
 detect_system() {
+  local desktop
   # shellcheck disable=SC1091
   . /etc/os-release 2>/dev/null || true
   if [ "${ID:-}" != "fedora" ] && ! printf '%s' "${ID_LIKE:-}" | grep -qw fedora; then
     die "Este script é só para Fedora. Detectado: ${PRETTY_NAME:-desconhecido}."
   fi
-  IS_FEDORA=1
-  case "${XDG_CURRENT_DESKTOP:-}" in
-    *KDE*) IS_KDE=1 ;;
-    *)     IS_KDE=0
-           warn "Ambiente não-KDE (${XDG_CURRENT_DESKTOP:-?}); etapas do Plasma serão limitadas/puladas." ;;
+  desktop="${XDG_CURRENT_DESKTOP:-${XDG_SESSION_DESKTOP:-${DESKTOP_SESSION:-}}}"
+  if [ -z "$desktop" ]; then
+    desktop="$(ask_choice "Qual é o seu ambiente gráfico?" \
+      "Outro / sem sessão gráfica" "KDE Plasma" "GNOME")"
+  fi
+  info "Sistema: ${PRETTY_NAME:-Fedora} | Desktop: $desktop"
+  APPLY_PLASMA_THEME=0
+  case ":${desktop,,}:" in
+    *:kde:*|*:kde\ plasma:*|*:plasma:*|*:plasmawayland:*|*:plasmax11:*)
+      if ask_yn "Aplicar o tema meu-fedora no KDE Plasma?" s; then
+        APPLY_PLASMA_THEME=1
+      else
+        info "Personalização do Plasma pulada; seguindo com as etapas gerais."
+      fi
+      ;;
+    *)
+      warn "O tema meu-fedora requer KDE Plasma. Para $desktop, seguem as etapas gerais."
+      ;;
   esac
-  info "Sistema: ${PRETTY_NAME:-Fedora} | Desktop: ${XDG_CURRENT_DESKTOP:-?}"
 }
 
 preflight() {
@@ -175,6 +191,42 @@ step_terminal() {
     warn "script-linux.sh não encontrado no meu-terminal; etapa pulada"
   fi
 }
+# Instala ícones de linha para os estados da bandeja do FortiClient.
+apply_forticlient_icon() {
+  local here imgdir tmp state svg dest converted stamp renderer
+  here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+  imgdir="/opt/forticlient/images"
+  [ -d "$imgdir" ] || return 0
+  renderer=magick
+  if ! have "$renderer"; then
+    as_root dnf install -y ImageMagick || {
+      warn "não consegui instalar ImageMagick para os ícones do FortiClient"
+      return 0
+    }
+  fi
+  tmp="$(mktemp -d)" || { warn "falha ao preparar os ícones do FortiClient"; return 0; }
+  stamp="$(date +%Y%m%d-%H%M%S-%N)"
+  for state in off-net on-net running vpn_connected; do
+    svg="$here/icons/tray/forticlient/fct_${state}.svg"
+    dest="$imgdir/fct_${state}.ico"
+    converted="$tmp/fct_${state}.ico"
+    if [ ! -f "$dest" ] || ! "$renderer" -background none "$svg" -resize 32x32 "$converted"; then
+      warn "não consegui preparar o ícone do FortiClient: $state"
+      continue
+    fi
+    cmp -s "$converted" "$dest" && continue
+    if as_root cp -a -- "$dest" "$dest.bak-$stamp" &&
+       as_root cp -a -- "$dest" "$dest.new-$stamp" &&
+       as_root cp -- "$converted" "$dest.new-$stamp" &&
+       as_root mv -fT -- "$dest.new-$stamp" "$dest"; then
+      info "ícone do FortiClient padronizado: $state"
+    else
+      warn "falha ao trocar o ícone do FortiClient: $state"
+    fi
+  done
+  rm -rf "$tmp"
+}
+
 step_dnf_apps() {
   step "Programas — dnf (repos de terceiros)"
 
@@ -288,6 +340,9 @@ gpgkey=https://keys.anydesk.com/repos/RPM-GPG-KEY'
         warn "Baixe o .rpm em https://www.fortinet.com/support/product-downloads/linux"
       fi
     fi
+    if [ "$APPLY_PLASMA_THEME" = 1 ] && rpm_have forticlient; then
+      apply_forticlient_icon
+    fi
   fi
 }
 FLATPAK_APPS=(
@@ -381,11 +436,12 @@ ONEDRIVE_TRAY_URL="https://github.com/DanielBorgesOliveira/onedrive_tray.git"
 
 # Compila o onedrive_tray (GPLv3, de DanielBorgesOliveira) a partir do upstream e
 # instala em ~/.local/bin. Precisa de Qt5 + ferramentas de build.
-build_onedrive_tray() {
-  local deps src qmake bin
+build_onedrive_tray() (
+  local deps src qmake bin here od_icons stage
   deps="gcc-c++ make qt5-qtbase-devel"
   info "instalando dependências de build do tray (Qt5): $deps"
   as_root dnf install -y $deps || { warn "falha ao instalar deps do tray"; return 1; }
+  here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
   src="$HOME/.cache/meu-fedora/onedrive_tray"
   mkdir -p "$(dirname "$src")"
   if [ -d "$src/.git" ]; then
@@ -394,17 +450,54 @@ build_onedrive_tray() {
     git clone --depth 1 "$ONEDRIVE_TRAY_URL" "$src" \
       || { warn "falha ao clonar o onedrive_tray"; return 1; }
   fi
+  # Compila em uma cópia para manter o clone apto a receber atualizações.
+  od_icons="$here/icons/tray/onedrive"
+  stage="$(mktemp -d)" || return 1
+  trap 'rm -rf -- "$stage"' EXIT
+  git -C "$src" archive HEAD | tar -x -C "$stage" || return 1
+  if [ "$APPLY_PLASMA_THEME" = 1 ]; then
+    git -C "$stage" apply --whitespace=nowarn "$od_icons/onedrive-states.patch" ||
+      { warn "patch de ícones incompatível com o onedrive_tray"; return 1; }
+    cp "$od_icons"/OneDrive*.svg "$stage/images/" || return 1
+  fi
   qmake="qmake"
   have qmake-qt5 && qmake="qmake-qt5"
-  mkdir -p "$src/build"
-  ( cd "$src/build" && "$qmake" ../systray.pro && make -j"$(nproc 2>/dev/null || echo 2)" ) \
+  mkdir -p "$stage/build" || return 1
+  ( cd "$stage/build" && "$qmake" ../systray.pro && make -j"$(nproc 2>/dev/null || echo 2)" ) \
     || { warn "falha ao compilar o onedrive_tray"; return 1; }
-  bin="$(find "$src/build" -maxdepth 1 -type f -perm -u+x \
+  bin="$(find "$stage/build" -maxdepth 1 -type f -perm -u+x \
         \( -name onedrive_tray -o -name systray \) 2>/dev/null | head -1)"
   [ -n "$bin" ] || { warn "binário do tray não encontrado após o build"; return 1; }
   ensure_local_bin
-  install -m 0755 "$bin" "$HOME/.local/bin/onedrive_tray"
+  if [ -e "$HOME/.local/bin/onedrive_tray" ]; then
+    backup_file "$HOME/.local/bin/onedrive_tray" || return 1
+  fi
+  install -m 0755 "$bin" "$HOME/.local/bin/onedrive_tray" || return 1
   info "onedrive_tray instalado em ~/.local/bin/onedrive_tray"
+)
+
+install_onedrive_tray_service() {
+  local unit="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/onedrive-tray.service"
+  local fragment
+  fragment="$(systemctl --user show onedrive-tray.service --property=FragmentPath --value 2>/dev/null || true)"
+  if [ ! -e "$unit" ] && [ -z "$fragment" ]; then
+    mkdir -p "$(dirname "$unit")" || return 1
+    cat > "$unit" <<'EOF' || return 1
+[Unit]
+Description=Bandeja do OneDrive
+PartOf=graphical-session.target
+
+[Service]
+ExecStart=%h/.local/bin/onedrive_tray -s
+Restart=on-failure
+RestartSec=5
+RestartPreventExitStatus=1
+
+[Install]
+WantedBy=graphical-session.target
+EOF
+  fi
+  systemctl --user daemon-reload
 }
 
 step_onedrive() {
@@ -420,7 +513,16 @@ step_onedrive() {
   fi
 
   # Default (Enter) = "depois": não forçamos login. O script nunca guarda credencial.
-  local when
+  local when sync_unit=onedrive.service other_unit=onedrive-tray.service
+  if ask_yn "Compilar e instalar a bandeja onedrive_tray (upstream GPLv3, precisa de Qt5)?" n; then
+    if build_onedrive_tray && install_onedrive_tray_service; then
+      sync_unit=onedrive-tray.service
+      other_unit=onedrive.service
+    else
+      warn "não consegui preparar o serviço da bandeja do OneDrive."
+    fi
+  fi
+
   when="$(ask_choice "Autenticar no OneDrive agora?" \
     "depois — eu faço quando quiser" \
     "agora — abre o fluxo de login no navegador")"
@@ -428,100 +530,118 @@ step_onedrive() {
     agora*)
       info "Autenticação interativa: vai mostrar uma URL; faça login no navegador"
       info "e cole a resposta. (Depois do login ele começa a sincronizar.)"
-      onedrive || warn "autenticação não concluída; rode 'onedrive' quando quiser."
-      if ask_yn "Ativar a sincronização automática (serviço de usuário)?" s; then
-        systemctl --user enable --now onedrive \
-          || warn "ative depois com: systemctl --user enable --now onedrive"
+      if ! onedrive; then
+        warn "autenticação não concluída; rode 'onedrive' quando quiser."
+      elif ask_yn "Ativar a sincronização automática via $sync_unit?" s; then
+        if systemctl --user is-active --quiet "$other_unit" ||
+           systemctl --user is-enabled --quiet "$other_unit"; then
+          warn "$other_unit já está ativo ou habilitado. Use apenas um serviço para sincronizar."
+        else
+          systemctl --user enable --now "$sync_unit" ||
+            warn "ative depois com: systemctl --user enable --now $sync_unit"
+        fi
       fi
       ;;
     *)
       info "Ok — login depois. Quando quiser: 'onedrive' para autenticar e"
-      info "'systemctl --user enable --now onedrive' para sincronizar."
+      info "'systemctl --user enable --now $sync_unit' para sincronizar (use só um serviço)."
       ;;
   esac
-  # Bandeja onedrive_tray (opcional) — compila do upstream GPLv3
-  if ask_yn "Compilar e instalar a bandeja onedrive_tray (upstream GPLv3, precisa de Qt5)?" n; then
-    build_onedrive_tray || warn "bandeja não instalada; dá pra tentar de novo depois."
-  else
-    info "Bandeja onedrive_tray pulada (opcional)."
-  fi
 }
-# Imprime os números dos containments de desktop (formfactor=0 e com papel de
-# parede) — cobre Folder View e Desktop, em qualquer tela/atividade, e ignora
-# painéis (formfactor != 0).
+# Imprime os números dos desktops em qualquer tela/atividade. Inclui layouts
+# nativos que ainda não têm um wallpaperplugin gravado e ignora os painéis.
 desktop_containments() {
-  local cfg="$HOME/.config/plasma-org.kde.plasma.desktop-appletsrc"
+  local cfg="$1"
   [ -f "$cfg" ] || return 0
   awk '
-    function flush() { if (cur != "" && ff0 && wp) print cur }
-    /^\[Containments\]\[[0-9]+\]$/ { flush(); n = $0; gsub(/[^0-9]/, "", n); cur = n; ff0 = 0; wp = 0; ingrp = 1; next }
+    function flush() { if (cur != "" && ff0 && (wp || desktop)) print cur }
+    /^\[Containments\]\[[0-9]+\]$/ {
+      flush(); cur = $0; gsub(/[^0-9]/, "", cur); ff0 = wp = desktop = 0; ingrp = 1; next
+    }
     /^\[/ { ingrp = 0 }
     ingrp && /^formfactor=0$/    { ff0 = 1 }
     ingrp && /^wallpaperplugin=/ { wp = 1 }
+    ingrp && /^plugin=org\.kde\.(plasma\.folder|desktopcontainment)$/ { desktop = 1 }
     END { flush() }
   ' "$cfg"
 }
 
-step_kde() {
-  step "KDE / Plasma"
-  if [ "${IS_KDE:-0}" != "1" ]; then
-    warn "ambiente não-KDE; etapa do Plasma pulada"
-    return 0
+install_diurnal_wallpaper() {
+  local plugin="$1" here pkg dest backups
+  here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+  pkg="$here/wallpapers/$plugin"
+  dest="${XDG_DATA_HOME:-$HOME/.local/share}/plasma/wallpapers/$plugin"
+  if ! have kpackagetool6; then
+    warn "kpackagetool6 ausente; não consegui instalar o Ciclo do Dia."
+    return 1
   fi
-
-  # Tema global Breeze Dark
-  if ask_yn "Aplicar o tema global Breeze Dark?" s; then
-    REPORT_PLASMA=1
-    if have plasma-apply-lookandfeel; then
-      plasma-apply-lookandfeel -a org.kde.breezedark.desktop \
-        || warn "falha ao aplicar o Breeze Dark"
-    elif have kwriteconfig6; then
-      kwriteconfig6 --file kdeglobals --group KDE \
-        --key LookAndFeelPackage org.kde.breezedark.desktop \
-        || warn "falha ao definir o LookAndFeel"
-      warn "tema definido; reinicie a sessão para aplicar."
-    else
-      warn "sem plasma-apply-lookandfeel/kwriteconfig6; tema pulado."
+  if [ -d "$dest" ]; then
+    if diff -qr "$pkg" "$dest" >/dev/null; then
+      return 0
     fi
+    backups="${XDG_CACHE_HOME:-$HOME/.cache}/meu-fedora"
+    mkdir -p "$backups" && cp -a "$dest" "$backups/$plugin.bak-$(date +%Y%m%d-%H%M%S)" || return 1
+    kpackagetool6 --type Plasma/Wallpaper --upgrade "$pkg"
+  else
+    kpackagetool6 --type Plasma/Wallpaper --install "$pkg"
   fi
+}
 
-  # Papel de parede via plugin Wallhaven (busca por texto, aberta/customizável)
-  local cfg plugindir query cns n k
-  cfg="plasma-org.kde.plasma.desktop-appletsrc"
-  plugindir="com.plasma.wallpaper.wallhaven"
-  if [ ! -d "$HOME/.local/share/plasma/wallpapers/$plugindir" ] \
-     && [ ! -d "/usr/share/plasma/wallpapers/$plugindir" ]; then
-    warn "plugin Wallhaven não instalado — instale pela loja (Obter novos plugins de"
-    warn "papel de parede) e rode de novo. Papel de parede pulado."
-    return 0
-  fi
+configure_plasma_wallpaper() {
+  local modo plugin query cfg cns n k
+  local data_home="${XDG_DATA_HOME:-$HOME/.local/share}"
+  cfg="${XDG_CONFIG_HOME:-$HOME/.config}/plasma-org.kde.plasma.desktop-appletsrc"
+  modo="$(ask_choice "Qual papel de parede usar?" \
+    "Ciclo do Dia (cores pelo horário local)" "Wallhaven (busca por texto)" "Manter o atual")"
+  case "$modo" in
+    "Manter o atual") return 0 ;;
+    Wallhaven*)
+      plugin="com.plasma.wallpaper.wallhaven"
+      if [ ! -d "$data_home/plasma/wallpapers/$plugin" ] \
+         && [ ! -d "/usr/share/plasma/wallpapers/$plugin" ]; then
+        warn "Wallhaven ausente. Instale em 'Obter novos plugins de papel de parede' no Plasma."
+        return 0
+      fi
+      query="$(ask_text "Termo de busca do Wallhaven" "nature")"
+      ;;
+    *)
+      plugin="org.meufedora.ciclodia"
+      if ! install_diurnal_wallpaper "$plugin"; then
+        warn "falha ao instalar o papel de parede Ciclo do Dia."
+        return 0
+      fi
+      ;;
+  esac
+
   if ! have kwriteconfig6; then
-    warn "kwriteconfig6 ausente; papel de parede pulado."
+    warn "kwriteconfig6 ausente; selecione o papel de parede nas configurações do Plasma."
     return 0
   fi
-  if ask_yn "Definir o papel de parede pelo Wallhaven (busca por texto)?" s; then
-    REPORT_PLASMA=1
-    query="$(ask_text "Termo de busca do Wallhaven" "nature")"
-    backup_file "$HOME/.config/$cfg"
-    cns="$(desktop_containments)"
-    if [ -z "$cns" ]; then
-      warn "não achei containments de desktop; papel de parede não aplicado."
-    else
-      for n in $cns; do
-        kwriteconfig6 --file "$cfg" --group Containments --group "$n" \
-          --key wallpaperplugin com.plasma.wallpaper.wallhaven \
-          || warn "kwriteconfig falhou (containment $n)"
-        for k in "Query=$query" "Sorting=relevance" "PuritySFW=true" \
-                 "PurityNSFW=false" "FillMode=2"; do
-          kwriteconfig6 --file "$cfg" --group Containments --group "$n" \
-            --group Wallpaper --group com.plasma.wallpaper.wallhaven --group General \
-            --key "${k%%=*}" "${k#*=}" || warn "kwriteconfig falhou (${k%%=*})"
-        done
-        info "Wallhaven aplicado no containment $n (busca: $query)"
-      done
-      warn "reinicie o plasmashell para ver: 'kquitapp6 plasmashell; kstart plasmashell'"
-    fi
+  cns="$(desktop_containments "$cfg")"
+  if [ -z "$cns" ]; then
+    warn "nenhuma área de trabalho identificada; selecione o papel de parede nas configurações do Plasma."
+    return 0
   fi
+  if ! backup_file "$cfg"; then
+    warn "falha ao fazer backup da configuração do papel de parede."
+    return 0
+  fi
+  for n in $cns; do
+    if [ "$plugin" = "com.plasma.wallpaper.wallhaven" ]; then
+      for k in "Query=$query" "Sorting=relevance" "PuritySFW=true" \
+               "PurityNSFW=false" "FillMode=2"; do
+        kwriteconfig6 --file "$cfg" --group Containments --group "$n" \
+          --group Wallpaper --group "$plugin" --group General \
+          --key "${k%%=*}" "${k#*=}" || warn "kwriteconfig falhou (${k%%=*})"
+      done
+    fi
+    if kwriteconfig6 --file "$cfg" --group Containments --group "$n" --key wallpaperplugin "$plugin"; then
+      REPORT_PLASMA=1
+      info "papel de parede configurado na área $n — $modo"
+    else
+      warn "falha ao configurar o papel de parede na área $n."
+    fi
+  done
 }
 
 # Aplica o atalho de uma ação do KWin via KGlobalAccel. flags=4 = aplica e
@@ -532,6 +652,58 @@ kwin_set_shortcut() {
     --method org.kde.KGlobalAccel.setShortcutKeys "$1" "$2" 4 >/dev/null 2>&1
 }
 
+# Executa um script JS no KWin da sessão atual (via D-Bus Scripting).
+kwin_run_script() {  # kwin_run_script <arquivo.js>
+  local id
+  id="$(gdbus call --session --dest org.kde.KWin --object-path /Scripting \
+        --method org.kde.kwin.Scripting.loadScript "$1" 2>/dev/null | tr -dc '0-9')"
+  [ -n "$id" ] || return 1
+  gdbus call --session --dest org.kde.KWin --object-path "/Scripting/Script$id" \
+    --method org.kde.kwin.Script.run >/dev/null 2>&1
+}
+
+# Executa um script no plasmashell (a API imprime o resultado com print()).
+# Prefere qdbus-qt6: o gdbus tenta parsear o argumento como GVariant e quebra
+# scripts com aspas. O qdbus-qt6 passa a string como está.
+plasma_eval() {  # plasma_eval '<script js>'
+  if have qdbus-qt6; then
+    qdbus-qt6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "$1" 2>/dev/null
+  else
+    gdbus call --session --dest org.kde.plasmashell --object-path /PlasmaShell \
+      --method org.kde.PlasmaShell.evaluateScript "$1" 2>/dev/null
+  fi
+}
+
+# Espaço (padding) entre as janelas em tile, aplicado ao vivo e persistido pelo
+# KWin. O tiling do KWin 6 é por área+saída e só é lido na inicialização; por
+# isso usamos a API de script (rootTile.padding) e percorremos as áreas, o que
+# também grava tudo no kwinrc.
+apply_tiling_gap() {  # apply_tiling_gap <px>
+  local js="$HOME/.cache/meu-fedora/tiling-gap.js"
+  mkdir -p "$(dirname "$js")"
+  cat > "$js" <<EOF
+var orig = workspace.currentDesktop;
+var desktops = workspace.desktops;
+var screens = workspace.screens;
+for (var j = 0; j < desktops.length; j++) {
+    workspace.currentDesktop = desktops[j];
+    for (var i = 0; i < screens.length; i++) {
+        var tm = workspace.tilingForScreen(screens[i]);
+        if (tm && tm.rootTile) { tm.rootTile.padding = $1; }
+    }
+}
+workspace.currentDesktop = orig;
+EOF
+  kwin_run_script "$js"
+}
+
+# Altura do painel do Plasma (aplica na hora e persiste).
+apply_panel_height() {  # apply_panel_height <px>
+  local result
+  result="$(plasma_eval "var ps = panels(); var p = ps.find(function (w) { return w.location === 'top'; }) || ps[0]; if (p) { p.height = $1; print('height ok'); }")" &&
+    [[ "$result" == *"height ok"* ]]
+}
+
 # Troca de áreas de trabalho com Meta+Tab em ciclo infinito (dá a volta),
 # liberando Alt+Tab só para o seletor de janelas. Opt-in (gosto do dono).
 # Editar o kglobalshortcutsrc com a sessão rodando é sobrescrito pelo KWin em
@@ -539,16 +711,16 @@ kwin_set_shortcut() {
 # e persiste. O RollOverDesktops vai no kwinrc + KWin.reconfigure.
 step_kwin_shortcuts() {
   step "KWin — troca de áreas de trabalho (Meta+Tab)"
-  if [ "${IS_KDE:-0}" != "1" ]; then
-    warn "ambiente não-KDE; etapa do KWin pulada"
-    return 0
-  fi
   if ! ask_yn "Trocar de área com Meta+Tab em ciclo (volta no fim)? Alt+Tab fica só p/ janelas." s; then
     return 0
   fi
 
-  backup_file "$HOME/.config/kglobalshortcutsrc"
-  backup_file "$HOME/.config/kwinrc"
+  local config_dir="${XDG_CONFIG_HOME:-$HOME/.config}"
+  if { [ -e "$config_dir/kglobalshortcutsrc" ] && ! backup_file "$config_dir/kglobalshortcutsrc"; } ||
+     { [ -e "$config_dir/kwinrc" ] && ! backup_file "$config_dir/kwinrc"; }; then
+    warn "falha ao guardar backup dos atalhos do KWin; etapa pulada."
+    return 0
+  fi
 
   # 1) RollOverDesktops=true — sem isso, "próxima/anterior área" trava na ponta.
   if have kwriteconfig6; then
@@ -577,6 +749,562 @@ step_kwin_shortcuts() {
     warn "rode dentro da sessão do Plasma; ou aplique à mão e relogue."
   fi
 }
+
+# hex (sem #) -> "R,G,B" decimal (formato dos .colors / AccentColor do KDE)
+hex2rgb() { local h="${1#\#}"; printf '%d,%d,%d' "0x${h:0:2}" "0x${h:2:2}" "0x${h:4:2}"; }
+
+# Gera um color-scheme do KDE a partir da paleta (self-contained, sem baixar nada).
+# write_colorscheme <Id> <Nome> base mantle crust s0 s1 text sub accent red green yellow
+write_colorscheme() {
+  local id="$1" nome="$2" dir="${XDG_DATA_HOME:-$HOME/.local/share}/color-schemes" f
+  local BASE MANTLE CRUST S0 S1 TEXT SUB ACCENT RED GREEN YELLOW
+  BASE=$(hex2rgb "$3"); MANTLE=$(hex2rgb "$4"); CRUST=$(hex2rgb "$5")
+  S0=$(hex2rgb "$6"); S1=$(hex2rgb "$7"); TEXT=$(hex2rgb "$8"); SUB=$(hex2rgb "$9")
+  ACCENT=$(hex2rgb "${10}"); RED=$(hex2rgb "${11}"); GREEN=$(hex2rgb "${12}"); YELLOW=$(hex2rgb "${13}")
+  mkdir -p "$dir"; f="$dir/${id}.colors"
+  backup_file "$f" || true
+  cat > "$f" <<EOF
+[ColorEffects:Disabled]
+Color=56,56,56
+ColorAmount=0
+ColorEffect=0
+ContrastAmount=0.65
+ContrastEffect=1
+IntensityAmount=0.1
+IntensityEffect=2
+
+[ColorEffects:Inactive]
+ChangeSelectionColor=true
+Color=112,111,110
+ColorAmount=0.025
+ColorEffect=2
+ContrastAmount=0.1
+ContrastEffect=2
+Enable=false
+IntensityAmount=0
+IntensityEffect=0
+
+[Colors:Button]
+BackgroundAlternate=$S1
+BackgroundNormal=$S0
+DecorationFocus=$ACCENT
+DecorationHover=$ACCENT
+ForegroundActive=$ACCENT
+ForegroundInactive=$SUB
+ForegroundLink=$ACCENT
+ForegroundNegative=$RED
+ForegroundNeutral=$YELLOW
+ForegroundNormal=$TEXT
+ForegroundPositive=$GREEN
+ForegroundVisited=$ACCENT
+
+[Colors:Complementary]
+BackgroundAlternate=$MANTLE
+BackgroundNormal=$CRUST
+DecorationFocus=$ACCENT
+DecorationHover=$ACCENT
+ForegroundActive=$ACCENT
+ForegroundInactive=$SUB
+ForegroundLink=$ACCENT
+ForegroundNegative=$RED
+ForegroundNeutral=$YELLOW
+ForegroundNormal=$TEXT
+ForegroundPositive=$GREEN
+ForegroundVisited=$ACCENT
+
+[Colors:Selection]
+BackgroundAlternate=$ACCENT
+BackgroundNormal=$ACCENT
+DecorationFocus=$ACCENT
+DecorationHover=$ACCENT
+ForegroundActive=$CRUST
+ForegroundInactive=$CRUST
+ForegroundLink=$CRUST
+ForegroundNegative=$RED
+ForegroundNeutral=$YELLOW
+ForegroundNormal=$CRUST
+ForegroundPositive=$GREEN
+ForegroundVisited=$CRUST
+
+[Colors:Tooltip]
+BackgroundAlternate=$MANTLE
+BackgroundNormal=$MANTLE
+DecorationFocus=$ACCENT
+DecorationHover=$ACCENT
+ForegroundActive=$ACCENT
+ForegroundInactive=$SUB
+ForegroundLink=$ACCENT
+ForegroundNegative=$RED
+ForegroundNeutral=$YELLOW
+ForegroundNormal=$TEXT
+ForegroundPositive=$GREEN
+ForegroundVisited=$ACCENT
+
+[Colors:View]
+BackgroundAlternate=$MANTLE
+BackgroundNormal=$CRUST
+DecorationFocus=$ACCENT
+DecorationHover=$ACCENT
+ForegroundActive=$ACCENT
+ForegroundInactive=$SUB
+ForegroundLink=$ACCENT
+ForegroundNegative=$RED
+ForegroundNeutral=$YELLOW
+ForegroundNormal=$TEXT
+ForegroundPositive=$GREEN
+ForegroundVisited=$ACCENT
+
+[Colors:Window]
+BackgroundAlternate=$MANTLE
+BackgroundNormal=$BASE
+DecorationFocus=$ACCENT
+DecorationHover=$ACCENT
+ForegroundActive=$ACCENT
+ForegroundInactive=$SUB
+ForegroundLink=$ACCENT
+ForegroundNegative=$RED
+ForegroundNeutral=$YELLOW
+ForegroundNormal=$TEXT
+ForegroundPositive=$GREEN
+ForegroundVisited=$ACCENT
+
+[General]
+ColorScheme=$id
+Name=$nome
+shadeSortColumn=true
+
+[KDE]
+contrast=4
+
+[WM]
+activeBackground=$MANTLE
+activeBlend=$TEXT
+activeForeground=$TEXT
+inactiveBackground=$BASE
+inactiveBlend=$SUB
+inactiveForeground=$SUB
+EOF
+  info "color-scheme gerado: $f"
+}
+
+# Regra global do KWin: remover a barra de título das janelas. Formato do Plasma
+# 6.8: [General] Order=<grupos> + decorationpolicy=none (Forçar). Acrescenta a
+# nossa regra sem mexer nas outras do usuário; idempotente.
+write_notitlebar_rule() {
+  local uuid="a1f0c0de-meu-fedora-notitle" order
+  if have kreadconfig6; then
+    order="$(kreadconfig6 --file kwinrulesrc --group General --key Order 2>/dev/null || true)"
+  fi
+  if [ -z "${order:-}" ]; then
+    order="$uuid"
+  elif ! printf '%s' "$order" | tr ',' '\n' | grep -qxF "$uuid"; then
+    order="$order,$uuid"
+  fi
+  backup_file "$HOME/.config/kwinrulesrc" || true
+  {
+    kwriteconfig6 --file kwinrulesrc --group General --key Order "$order"
+    kwriteconfig6 --file kwinrulesrc --group "$uuid" --key Description "meu-fedora — sem barra de título"
+    kwriteconfig6 --file kwinrulesrc --group "$uuid" --key decorationpolicy none
+    kwriteconfig6 --file kwinrulesrc --group "$uuid" --key decorationpolicyrule 2
+    kwriteconfig6 --file kwinrulesrc --group "$uuid" --key wmclass ".*"
+    kwriteconfig6 --file kwinrulesrc --group "$uuid" --key wmclasscomplete false
+    kwriteconfig6 --file kwinrulesrc --group "$uuid" --key wmclassmatch 3
+  } || { warn "falha ao gravar a regra 'sem barra de título'"; return 0; }
+  info "regra 'sem barra de título' aplicada (global)."
+}
+
+configure_plasma_colors() {
+  local modo tema ativo scheme
+  local paletas=("Catppuccin Mocha" "Tokyo Night" "Nord")
+  local instalar=("${paletas[@]}")
+  modo="$(ask_choice "Quantos esquemas de cores do Plasma instalar?" "Todos os três" "Só um")"
+  if [ "$modo" = "Só um" ]; then
+    ativo="$(ask_choice "Qual esquema instalar e ativar?" "${paletas[@]}")"
+    instalar=("$ativo")
+  fi
+
+  for tema in "${instalar[@]}"; do
+    case "$tema" in
+      "Catppuccin Mocha")
+        write_colorscheme CatppuccinMocha "$tema" 1e1e2e 181825 11111b 313244 45475a cdd6f4 a6adc8 cba6f7 f38ba8 a6e3a1 f9e2af ;;
+      "Tokyo Night")
+        write_colorscheme TokyoNight "$tema" 1a1b26 16161e 0e0e14 24283b 2a2e42 c0caf5 a9b1d6 7aa2f7 f7768e 9ece6a e0af68 ;;
+      "Nord")
+        write_colorscheme Nord "$tema" 2e3440 272c36 1c2028 3b4252 434c5e eceff4 d8dee9 88c0d0 bf616a a3be8c ebcb8b ;;
+    esac
+  done
+
+  if [ "${#instalar[@]}" -gt 1 ]; then
+    ativo="$(ask_choice "Qual esquema ativar agora?" "${paletas[@]}")"
+  fi
+  scheme="${ativo// /}"
+  if have plasma-apply-colorscheme; then
+    local kdeglobals="${XDG_CONFIG_HOME:-$HOME/.config}/kdeglobals"
+    if [ -e "$kdeglobals" ]; then
+      backup_file "$kdeglobals"
+    fi
+    if have kwriteconfig6; then
+      # Usa o destaque do próprio esquema, inclusive nas próximas trocas pelo KDE.
+      kwriteconfig6 --file kdeglobals --group General --key accentColorFromWallpaper --type bool false
+      kwriteconfig6 --file kdeglobals --group General --key AccentColor --delete ''
+    fi
+    if plasma-apply-colorscheme "$scheme"; then
+      info "esquema de cores ativo: $ativo"
+    else
+      warn "não consegui ativar $ativo."
+    fi
+  else
+    warn "plasma-apply-colorscheme ausente; selecione $ativo nas configurações do KDE."
+  fi
+  info "Para trocar o esquema, abra Configurações do Sistema e procure por Cores."
+}
+
+# Visual do KWin/Plasma: tema de cores, janelas sem titlebar, gaps e painel.
+step_kwin_vibe() {
+  step "KWin/Plasma — visual (tema, janelas, gaps, painel)"
+
+  local gap alt
+  # 1) Esquemas de cores
+  configure_plasma_colors
+  REPORT_PLASMA=1
+
+  # 2) Janelas sem barra de título (visual limpo)
+  if ask_yn "Remover a barra de título das janelas (some o botão de fechar; fecha com Meta+C/Alt+F4)?" n; then
+    if have kwriteconfig6; then write_notitlebar_rule; else warn "kwriteconfig6 ausente; regra pulada."; fi
+  fi
+
+  # 3) Gaps do tiling — aplicado ao vivo pela API de script do KWin.
+  gap="$(ask_choice "Espaço entre janelas em tile:" "8px (vibe Omarchy)" "4px (padrão do Plasma)" "12px (bem espaçado)")"
+  case "$gap" in
+    "4"*)  gap=4 ;;
+    "12"*) gap=12 ;;
+    *)     gap=8 ;;
+  esac
+  TILE_GAP="$gap"
+  if have gdbus && [ -n "${DBUS_SESSION_BUS_ADDRESS:-}" ] && apply_tiling_gap "$gap"; then
+    info "gaps do tiling: ${gap}px (janelas em tile reajustadas agora)."
+  else
+    warn "não apliquei os gaps; ajuste em Meta+T › padding ($gap px)."
+  fi
+
+  # 4) Guarda a altura para aplicar depois que o painel estiver montado.
+  if have gdbus && [ -n "${DBUS_SESSION_BUS_ADDRESS:-}" ] \
+     && ask_yn "Ajustar a altura do painel (vibe Omarchy)?" s; then
+    alt="$(ask_choice "Altura do painel:" "34px (vibe Omarchy)" "32px (padrão)" "26px (compacto)")"
+    case "$alt" in
+      "26"*) alt=26 ;;
+      "32"*) alt=32 ;;
+      *)     alt=34 ;;
+    esac
+    PANEL_HEIGHT="$alt"
+  fi
+
+  # Aplica as regras de janela sem relogar.
+  if have gdbus && [ -n "${DBUS_SESSION_BUS_ADDRESS:-}" ]; then
+    gdbus call --session --dest org.kde.KWin --object-path /KWin --method org.kde.KWin.reconfigure >/dev/null 2>&1 || true
+  fi
+  warn "tema/decoração podem exigir relogar para aplicar 100%."
+}
+
+# Geocodifica uma cidade via Open-Meteo (sem chave). Imprime "lat lon tz place"
+# numa linha; place pode ter espaço. Falha (nada na saída) se não achar.
+geocode_city() {  # geocode_city <cidade>
+  local json lat lon tz name admin1 cc place
+  json="$(curl -fsS -G "https://geocoding-api.open-meteo.com/v1/search" \
+    --data-urlencode "name=$1" --data-urlencode "count=1" \
+    --data-urlencode "language=pt" --data-urlencode "format=json" 2>/dev/null)" \
+    || return 1
+  lat="$(printf '%s' "$json" | grep -oE '"latitude":-?[0-9.]+' | head -1 | cut -d: -f2)"
+  lon="$(printf '%s' "$json" | grep -oE '"longitude":-?[0-9.]+' | head -1 | cut -d: -f2)"
+  [ -n "$lat" ] && [ -n "$lon" ] || return 1
+  tz="$(printf '%s' "$json" | grep -oE '"timezone":"[^"]*"' | head -1 | sed 's/^"timezone":"//; s/"$//')"
+  name="$(printf '%s' "$json" | grep -oE '"name":"[^"]*"' | head -1 | sed 's/^"name":"//; s/"$//')"
+  admin1="$(printf '%s' "$json" | grep -oE '"admin1":"[^"]*"' | head -1 | sed 's/^"admin1":"//; s/"$//')"
+  cc="$(printf '%s' "$json" | grep -oE '"country_code":"[^"]*"' | head -1 | sed 's/^"country_code":"//; s/"$//')"
+  place="$name"
+  [ -n "$admin1" ] && place="$place, $admin1"
+  [ -n "$cc" ] && place="$place ($cc)"
+  printf '%s %s %s %s\n' "$lat" "$lon" "${tz:-auto}" "$place"
+}
+
+# Scripts do KWin versionados em kwin/ (do dono, genéricos):
+#  - custom-tile-60-40: Meta+setas = tiling 60/40 (ultrawide) ou 50/50, com gap,
+#    passando entre monitores; Meta+PgUp = maximizar com gap (de novo = volta).
+#  - desktop-create-delete: Ctrl+Meta+Cima/Baixo cria/remove área de trabalho.
+#  - quit-active-application: Ctrl+Meta+C fecha todas as janelas do app ativo.
+# As ações nativas que usariam as mesmas teclas (Quick Tile e Maximizar) ficam
+# SEM tecla, para não brigarem com os scripts.
+step_kwin_scripts() {
+  step "KWin — scripts (tiling com gap, áreas, fechar app)"
+  local here dir id dest a
+  here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+  if [ ! -d "$here/kwin" ]; then
+    warn "pasta kwin/ não encontrada ($here/kwin); etapa pulada"; return 0
+  fi
+  if ! ask_yn "Instalar os scripts do KWin (Meta+setas em tiling 60/40 com gap, Meta+PgUp maximiza com gap)?" s; then
+    return 0
+  fi
+
+  backup_file "$HOME/.config/kwinrc" || true
+  backup_file "$HOME/.config/kglobalshortcutsrc" || true
+  for dir in "$here"/kwin/*/; do
+    [ -f "$dir/metadata.json" ] || continue
+    id="$(basename "$dir")"
+    dest="$HOME/.local/share/kwin/scripts/$id"
+    if [ -d "$dest" ]; then
+      # backup fora da pasta de scripts (senão o KWin carregaria a cópia)
+      mkdir -p "$HOME/.cache/meu-fedora"
+      cp -a "$dest" "$HOME/.cache/meu-fedora/$id.bak-$(date +%Y%m%d-%H%M%S)"
+      rm -rf "$dest"
+    fi
+    mkdir -p "$dest"
+    cp -a "$dir"/. "$dest"/ && info "script do KWin instalado: $id" || warn "falha ao instalar $id"
+    have kwriteconfig6 && kwriteconfig6 --file kwinrc --group Plugins --key "${id}Enabled" true
+  done
+  have kwriteconfig6 && kwriteconfig6 --file kwinrc --group Script-custom-tile-60-40 --key gap "${TILE_GAP:-8}"
+
+  if have gdbus && [ -n "${DBUS_SESSION_BUS_ADDRESS:-}" ]; then
+    for a in "Window Quick Tile Left" "Window Quick Tile Right" "Window Quick Tile Top" \
+             "Window Quick Tile Bottom" "Window Maximize"; do
+      kwin_set_shortcut "['kwin','$a','KWin','$a']" "@a(ai) []" || warn "D-Bus falhou ($a)"
+    done
+    # recarrega os scripts com o código novo
+    for dir in "$here"/kwin/*/; do
+      gdbus call --session --dest org.kde.KWin --object-path /Scripting \
+        --method org.kde.kwin.Scripting.unloadScript "$(basename "$dir")" >/dev/null 2>&1 || true
+    done
+    gdbus call --session --dest org.kde.KWin --object-path /KWin --method org.kde.KWin.reconfigure >/dev/null 2>&1 \
+      || warn "D-Bus falhou (KWin.reconfigure)"
+    info "Meta+setas = tiling (gap ${TILE_GAP:-8}px); Meta+PgUp = maximizar com gap; Meta+PgDown = minimizar."
+  else
+    warn "sem sessão D-Bus: scripts instalados, mas só valem depois de relogar."
+    warn "libere à mão Meta+setas e Meta+PgUp das ações nativas (Quick Tile / Maximizar)."
+  fi
+}
+
+# Aspas de uma string passada ao JavaScript do Plasma.
+plasma_js_string() {
+  local value="$1"
+  value="${value//\\/\\\\}"
+  value="${value//\"/\\\"}"
+  value="${value//$'\n'/\\n}"
+  value="${value//$'\r'/\\r}"
+  printf '"%s"' "$value"
+}
+
+# Guarda a versão anterior fora das pastas que o Plasma enumera.
+backup_plasma_package() {
+  local installed="$1" cache="${XDG_CACHE_HOME:-$HOME/.cache}/meu-fedora"
+  mkdir -p "$cache" &&
+    cp -a -- "$installed" "$cache/$(basename "$installed").bak-$(date +%Y%m%d-%H%M%S-%N)"
+}
+
+install_bar_theme() {
+  local here="$1" data="$2" config="$3" source_dir dest
+  for source_dir in icons/meu-fedora-line plasma-theme/meu-fedora; do
+    case "$source_dir" in
+      icons/*) dest="$data/$source_dir" ;;
+      *) dest="$data/plasma/desktoptheme/meu-fedora" ;;
+    esac
+    [ -d "$here/$source_dir" ] || return 1
+    if [ -e "$dest" ]; then
+      diff -qr -- "$here/$source_dir" "$dest" >/dev/null && continue
+      backup_plasma_package "$dest" || return 1
+      rm -rf -- "$dest" || return 1
+    fi
+    mkdir -p "$(dirname "$dest")" && cp -a -- "$here/$source_dir" "$dest" || return 1
+  done
+  if have kwriteconfig6; then
+    if [ -e "$config/kdeglobals" ]; then backup_file "$config/kdeglobals" || return 1; fi
+    kwriteconfig6 --file kdeglobals --group Icons --key Theme meu-fedora-line || return 1
+  else
+    warn "ative meu-fedora-line nas Configurações do Sistema › Ícones."
+  fi
+  if [ -e "$config/plasmarc" ]; then backup_file "$config/plasmarc" || return 1; fi
+  if have plasma-apply-desktoptheme && plasma-apply-desktoptheme meu-fedora; then
+    info "tema do Plasma ativado (meu-fedora)."
+  elif have kwriteconfig6; then
+    kwriteconfig6 --file plasmarc --group Theme --key name meu-fedora || return 1
+  else
+    warn "ative meu-fedora nas Configurações do Sistema › Tema do Plasma."
+  fi
+  REPORT_PLASMA=1
+}
+
+# Reconstrói o painel superior com os modos clock/stats/workspaces do plasmoid,
+# widgets nativos, bandeja e Kickoff. Preserva a altura configurada no painel.
+step_kde_bar() {
+  step "Barra híbrida (widgets stock + relógio/clima e cpu/ram próprios)"
+  if ! ask_yn "Instalar a barra híbrida (widgets originais + relógio/clima + cpu/ram)?" s; then
+    return 0
+  fi
+
+  local here pkgdir installed cfg font lat lon place city tz out js
+  local data="${XDG_DATA_HOME:-$HOME/.local/share}" config="${XDG_CONFIG_HOME:-$HOME/.config}"
+  here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+  pkgdir="$here/plasmoid/org.meufedora.bar"
+  installed="$data/plasma/plasmoids/org.meufedora.bar"
+  if [ ! -f "$pkgdir/metadata.json" ] || ! have kpackagetool6; then
+    warn "pacote da barra ou kpackagetool6 indisponível; etapa pulada."
+    return 0
+  fi
+
+  # O pacote precisa estar disponível antes de mexer nos widgets existentes.
+  if [ -d "$installed" ]; then
+    if ! diff -qr -- "$pkgdir" "$installed" >/dev/null; then
+      if ! backup_plasma_package "$installed" || ! kpackagetool6 -t Plasma/Applet -u "$pkgdir"; then
+        warn "falha ao atualizar a barra; painel mantido."
+        return 0
+      fi
+    fi
+  elif ! kpackagetool6 -t Plasma/Applet -i "$pkgdir"; then
+    warn "falha ao instalar a barra; painel mantido."
+    return 0
+  fi
+
+  if ! install_bar_theme "$here" "$data" "$config"; then
+    warn "falha ao instalar o tema da barra; etapas do painel puladas."
+    return 0
+  fi
+
+  # 3) Clima: lê clima.env (do comando 'clima'); se não existir, pergunta a cidade.
+  cfg="$config/meu-fedora/clima.env"
+  lat=""; lon=""; place=""
+  if [ -f "$cfg" ]; then
+    lat="$(sed -n 's/^LAT=//p' "$cfg" | head -1)"
+    lon="$(sed -n 's/^LON=//p' "$cfg" | head -1)"
+    place="$(sed -n 's/^PLACE=//p' "$cfg" | head -1)"
+  fi
+  if [ -z "$lat" ] || [ -z "$lon" ]; then
+    city="$(ask_text "Cidade para o clima (vazio = pular o módulo de clima)" "")"
+    if [ -n "$city" ]; then
+      tz=""
+      if read -r lat lon tz place <<< "$(geocode_city "$city")" && [ -n "$lat" ]; then
+        info "clima configurado: $place"
+        mkdir -p "$(dirname "$cfg")"
+        backup_file "$cfg" || true
+        printf 'LAT=%s\nLON=%s\nTZ=%s\nPLACE=%s\n' "$lat" "$lon" "$tz" "$place" > "$cfg"
+      else
+        warn "não consegui geocodificar '$city'; o módulo de clima ficará desligado."
+        lat=""; lon=""; place=""
+      fi
+    fi
+  fi
+
+  # 4) Reconstrói o painel do topo (com backup) via a API de script do plasmashell.
+  cfg="$config/plasma-org.kde.plasma.desktop-appletsrc"
+  if [ -e "$cfg" ] && ! backup_file "$cfg"; then
+    warn "falha ao guardar backup do painel; painel mantido."
+    return 0
+  fi
+  font="${BAR_FONT:-D2KodingLigature Nerd Font Mono}"
+  js="${XDG_CACHE_HOME:-$HOME/.cache}/meu-fedora/kde-bar.js"
+  mkdir -p "$(dirname "$js")"
+  cat > "$js" <<EOF
+var font = $(plasma_js_string "$font");
+var lat = $(plasma_js_string "$lat");
+var lon = $(plasma_js_string "$lon");
+var place = $(plasma_js_string "$place");
+
+var ps = panels();
+var p = null;
+for (var i = 0; i < ps.length; i++) { if (ps[i].location === "top") { p = ps[i]; break; } }
+if (!p) p = ps[0];
+if (!p) p = new Panel;
+p.location = "top";
+{
+    var ws = p.widgets();
+    var st = ws.find(function (w) { return w.type === "org.kde.plasma.systemtray"; });
+    var kickoff = ws.find(function (w) { return w.type === "org.kde.plasma.kickoff"; });
+    var toRemove = [];
+    for (var i = 0; i < ws.length; i++) {
+        if ((!st || ws[i].id !== st.id) && (!kickoff || ws[i].id !== kickoff.id))
+            toRemove.push(ws[i]);
+    }
+    for (var i = 0; i < toRemove.length; i++) toRemove[i].remove();
+
+    function addBar(mode) {
+        var w = p.addWidget("org.meufedora.bar");
+        w.currentConfigGroup = ["General"];
+        w.writeConfig("mode", mode);
+        w.writeConfig("fontFamily", font);
+        if (mode === "clock") {
+            w.writeConfig("lat", lat);
+            w.writeConfig("lon", lon);
+            w.writeConfig("place", place);
+        }
+        return w;
+    }
+
+    // Ordem: áreas (números) · mídia · espaço · barra(clock) · espaço · teclado ·
+    // bluetooth · rede · barra(stats) · volume · bateria · bandeja · kickoff.
+    addBar("workspaces");
+    p.addWidget("org.kde.plasma.mediacontroller");
+    p.addWidget("org.kde.plasma.panelspacer");
+    addBar("clock");
+    p.addWidget("org.kde.plasma.panelspacer");
+    p.addWidget("org.kde.plasma.keyboardlayout");
+    p.addWidget("org.kde.plasma.bluetooth");
+    p.addWidget("org.kde.plasma.networkmanagement");
+    addBar("stats");
+    p.addWidget("org.kde.plasma.volume");
+    var bt = p.addWidget("org.kde.plasma.battery");
+    bt.currentConfigGroup = ["General"];
+    bt.writeConfig("showPercentage", false);
+    var newTray = !st;
+    if (newTray) st = p.addWidget("org.kde.plasma.systemtray");
+    if (!kickoff) kickoff = p.addWidget("org.kde.plasma.kickoff");
+    st.index = p.widgets().length - 1;
+    kickoff.index = p.widgets().length - 1;
+
+    // Bandeja: os itens que viraram widgets do painel (rede, volume, bluetooth,
+    // bateria, teclado, mídia) saem do extraItems, mas ficam em knownItems para o
+    // Plasma não re-adicioná-los. Ficam visíveis só o Clipboard e o indicador do
+    // FortiClient (fortitray/VPN); o resto vai para o dropdown.
+    var moved = ["org.kde.plasma.networkmanagement", "org.kde.plasma.battery",
+                 "org.kde.plasma.mediacontroller", "org.kde.plasma.keyboardlayout",
+                 "org.kde.plasma.bluetooth", "org.kde.plasma.volume"];
+    var full = "org.kde.kdeconnect,org.kde.plasma.vault,org.kde.plasma.networkmanagement,org.kde.plasma.battery,org.kde.plasma.brightness,org.kde.plasma.cameraindicator,org.kde.plasma.clipboard,org.kde.plasma.devicenotifier,org.kde.plasma.manage-inputmethod,org.kde.plasma.mediacontroller,org.kde.plasma.notifications,org.kde.plasma.dwellclicker,org.kde.plasma.keyboardlayout,org.kde.plasma.printmanager,org.kde.kscreen,org.kde.plasma.bluetooth,org.kde.plasma.keyboardindicator,org.kde.plasma.weather,org.kde.plasma.volume";
+    st.currentConfigGroup = ["General"];
+    var known = st.readConfig("knownItems", full).split(",");
+    moved.forEach(function (id) { if (known.indexOf(id) < 0) known.push(id); });
+    var extraArr = st.readConfig("extraItems", full).split(",").filter(function (x) {
+        return x && moved.indexOf(x) < 0;
+    });
+    st.writeConfig("knownItems", known.join(","));
+    st.writeConfig("extraItems", extraArr.join(","));
+    if (newTray) {
+        var hiddenArr = extraArr.filter(function (x) { return x !== "org.kde.plasma.clipboard"; });
+        st.writeConfig("shownItems", "org.kde.plasma.clipboard,fortitray");
+        st.writeConfig("hiddenItems", hiddenArr.concat("Xwayland Video Bridge").join(","));
+        st.writeConfig("disabledStatusNotifiers", "plasmashell_microphone");
+    }
+
+    p.floating = true;
+    print("bar ok " + p.id);
+}
+EOF
+
+  if [ -n "${DBUS_SESSION_BUS_ADDRESS:-}" ]; then
+    out="$(plasma_eval "$(cat "$js")" || true)"
+    if printf '%s' "$out" | grep -q "bar ok"; then
+      info "barra híbrida montada no painel do topo (áreas · mídia · relógio/clima · status · bandeja · kickoff)."
+      # Painel opaco (fundo = cor do tema, sem o cinza translúcido do Breeze).
+      local pid
+      pid="$(printf '%s' "$out" | sed -n 's/.*bar ok \([0-9][0-9]*\).*/\1/p')"
+      if [ -n "$pid" ] && have kwriteconfig6; then
+        backup_file "$config/plasmashellrc" || true
+        kwriteconfig6 --file plasmashellrc --group PlasmaViews --group "Panel $pid" --key panelOpacity 1 || true
+      fi
+      REPORT_PLASMA=1
+      warn "reinicie o plasmashell para aplicar tudo: 'kquitapp6 plasmashell; kstart plasmashell'"
+    else
+      warn "não consegui montar a barra (plasmashell fora da sessão?); rode dentro do Plasma."
+    fi
+  else
+    warn "sem sessão D-Bus: barra não aplicada ao vivo; rode dentro do Plasma."
+  fi
+}
 step_commands() {
   step "Comandos personalizados (~/.local/bin)"
   ensure_local_bin
@@ -597,8 +1325,7 @@ step_commands() {
         || warn "falha ao instalar $base em /usr/local/bin"
       continue
     fi
-    backup_file "$HOME/.local/bin/$base"
-    install -m 0755 "$f" "$HOME/.local/bin/$base" \
+    backup_file "$HOME/.local/bin/$base" && install -m 0755 "$f" "$HOME/.local/bin/$base" \
       && info "instalado: ~/.local/bin/$base" \
       || warn "falha ao instalar $base"
   done
@@ -687,7 +1414,7 @@ print_report() {
 # Orquestração
 # ---------------------------------------------------------------------------
 main() {
-  step "meu-fedora — setup do Fedora KDE desktop"
+  step "meu-fedora — setup do Fedora"
   detect_system
   preflight
   step_terminal
@@ -695,8 +1422,20 @@ main() {
   step_flatpaks
   step_discord
   step_onedrive
-  step_kde
-  step_kwin_shortcuts
+  if [ "$APPLY_PLASMA_THEME" = 1 ]; then
+    step_kwin_shortcuts
+    step_kwin_vibe
+    step_kwin_scripts
+    step_kde_bar
+    if [ -n "$PANEL_HEIGHT" ]; then
+      if apply_panel_height "$PANEL_HEIGHT"; then
+        info "altura do painel: ${PANEL_HEIGHT}px."
+      else
+        warn "não consegui ajustar a altura do painel; ajuste nas configurações do Plasma."
+      fi
+    fi
+    configure_plasma_wallpaper
+  fi
   step_commands
   step_snapshots
   step_hostname

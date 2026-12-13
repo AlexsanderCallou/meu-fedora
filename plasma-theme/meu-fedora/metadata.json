@@ -1,0 +1,12 @@
+{
+    "KPlugin": {
+        "Authors": [ { "Name": "meu-fedora" } ],
+        "Description": "Tema do Plasma com ícones de linha e cores do esquema ativo",
+        "EnabledByDefault": true,
+        "Id": "meu-fedora",
+        "License": "LGPL",
+        "Name": "meu-fedora",
+        "Version": "1.0"
+    },
+    "X-Plasma-API": "5.0"
+}

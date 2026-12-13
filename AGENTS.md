@@ -17,8 +17,10 @@ meu-fedora cuida do **resto da máquina**: programas, Chrome (só settings),
 personalização do KDE, papel de parede, regras de snapshot, alias/comandos
 genéricos.
 
-Escopo atual: **KDE Plasma** (Wayland). GNOME fica de fora por ora (futuro — só
-se houver um GNOME montado pra isso).
+O tema é para **KDE Plasma 6**, com Wayland na máquina de referência. Em Fedora
+com GNOME ou outro desktop, o instalador executa as etapas gerais. Detecte o
+desktop pela sessão, pergunte quando ela não o identificar e peça o aceite do
+tema antes de aplicar as etapas do Plasma/KWin.
 
 ## Regras ao editar
 
@@ -71,9 +73,18 @@ Perguntado na hora (não versionado): git `user.email` (no passo do terminal),
 
 > Semeado a partir de um 1º inventário da máquina; confirmar antes de codar.
 
-- Desktop: **Fedora KDE Plasma 6 / Wayland**, tema global **Breeze Dark**.
-- Papel de parede: plugin **Wallhaven** do Plasma (`com.plasma.wallpaper.wallhaven`,
-  busca por **texto**).
+- Desktop: **Fedora KDE Plasma 6 / Wayland**, tema do Plasma `meu-fedora`,
+  ícones `meu-fedora-line` e esquema **Catppuccin Mocha** por padrão.
+- Painel superior: os números das áreas de trabalho antecedem a mídia, que
+  aparece só com uma faixa tocando ou pausada. A bandeja e o Kickoff nativos
+  preservam as escolhas de visibilidade e os favoritos locais ao reaplicar o tema.
+- Bandeja dos apps: ícones de linha para **FortiClient** (escudo por estado,
+  cadeado pequeno quando a VPN está conectada) e **OneDrive** (nuvem, seta
+  circular dentro da nuvem ou nuvem cortada). Originais do FortiClient recebem
+  backup com timestamp. O OneDrive incorpora os SVGs durante a compilação.
+- Papel de parede: **Ciclo do Dia** por padrão, com cores pelo horário local.
+  **Wallhaven** (`com.plasma.wallpaper.wallhaven`, busca por **texto**) e manter
+  o papel de parede atual continuam disponíveis no instalador.
 - Snapshots: **snapper** + **btrfs-assistant** (disco btrfs + LUKS); o script
   **configura as regras**, não instala do zero (já vêm no Fedora KDE).
 - Programas de terceiros habituais (repos próprios): **Google Chrome**,
@@ -85,6 +96,10 @@ Perguntado na hora (não versionado): git `user.email` (no passo do terminal),
   **Phoenix** (RPM nativo em Rust, novidade; endpoint stable oficial de `.rpm`,
   em `DISCORD_RPM_URL`) e **Flatpak** (Flathub, cliente clássico), ou pular —
   default (Enter) = Phoenix.
+- **Meta+setas / Meta+PgUp são do script `kwin/custom-tile-60-40`** (60/40 no
+  ultrawide, 50/50 no resto, gap, passa entre monitores; PgUp = maximizar com
+  gap). As ações nativas *Quick Tile* e *Maximizar* ficam **sem tecla**. Antes de
+  religar QUALQUER atalho, listar quem já usa a tecla (inclusive scripts do KWin).
 - Node via **asdf**; terminal **zsh + Oh My Zsh (MTSH)** — herdados do
   meu-terminal.
 

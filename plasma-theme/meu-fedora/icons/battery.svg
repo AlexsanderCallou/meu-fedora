@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+  <style id="current-color-scheme" type="text/css">.ColorScheme-Text{color:#cdd6f4}</style>
+
+  <g id="Battery"><rect width="24" height="24" opacity="0"/><g class="ColorScheme-Text" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="8" width="16" height="8" rx="2.2"/><path d="M20.6 10.5v3"/></g></g>
+  <g id="Fill0"><rect width="24" height="24" opacity="0"/><g class="ColorScheme-Text"/></g>
+  <g id="Fill10"><rect width="24" height="24" opacity="0"/><g class="ColorScheme-Text"><rect x="4.5" y="10" width="1.15" height="4" rx="1" fill="currentColor" stroke="none"/></g></g>
+  <g id="Fill20"><rect width="24" height="24" opacity="0"/><g class="ColorScheme-Text"><rect x="4.5" y="10" width="2.3" height="4" rx="1" fill="currentColor" stroke="none"/></g></g>
+  <g id="Fill30"><rect width="24" height="24" opacity="0"/><g class="ColorScheme-Text"><rect x="4.5" y="10" width="3.45" height="4" rx="1" fill="currentColor" stroke="none"/></g></g>
+  <g id="Fill40"><rect width="24" height="24" opacity="0"/><g class="ColorScheme-Text"><rect x="4.5" y="10" width="4.6" height="4" rx="1" fill="currentColor" stroke="none"/></g></g>
+  <g id="Fill50"><rect width="24" height="24" opacity="0"/><g class="ColorScheme-Text"><rect x="4.5" y="10" width="5.75" height="4" rx="1" fill="currentColor" stroke="none"/></g></g>
+  <g id="Fill60"><rect width="24" height="24" opacity="0"/><g class="ColorScheme-Text"><rect x="4.5" y="10" width="6.9" height="4" rx="1" fill="currentColor" stroke="none"/></g></g>
+  <g id="Fill70"><rect width="24" height="24" opacity="0"/><g class="ColorScheme-Text"><rect x="4.5" y="10" width="8.05" height="4" rx="1" fill="currentColor" stroke="none"/></g></g>
+  <g id="Fill80"><rect width="24" height="24" opacity="0"/><g class="ColorScheme-Text"><rect x="4.5" y="10" width="9.2" height="4" rx="1" fill="currentColor" stroke="none"/></g></g>
+  <g id="Fill90"><rect width="24" height="24" opacity="0"/><g class="ColorScheme-Text"><rect x="4.5" y="10" width="10.35" height="4" rx="1" fill="currentColor" stroke="none"/></g></g>
+  <g id="Fill100"><rect width="24" height="24" opacity="0"/><g class="ColorScheme-Text"><rect x="4.5" y="10" width="11.5" height="4" rx="1" fill="currentColor" stroke="none"/></g></g>
+  <g id="AcAdapter"><rect width="24" height="24" opacity="0"/><g class="ColorScheme-Text" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v6M9 9h6l-5 7 1-5h-3z"/></g></g>
+  <g id="Unavailable"><rect width="24" height="24" opacity="0"/><g class="ColorScheme-Text" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="8" width="16" height="8" rx="2.2"/><path d="M20.6 10.5v3"/><path d="M6 6l12 12"/></g></g>
+</svg>

@@ -3,3 +3,6 @@ updates-setting.md
 
 # Protótipos visuais (throwaway, só pra sentir o visual) — não versionar
 prototypes/
+
+# Pasta criada pela ferramenta do agente (CommandCode) — não versionar
+.commandcode/

@@ -1,0 +1,11 @@
+{
+    "KPackageStructure": "Plasma/Wallpaper",
+    "KPlugin": {
+        "Id": "org.meufedora.ciclodia",
+        "Name": "Ciclo do Dia",
+        "Description": "Paisagem que muda de cor conforme o horário local",
+        "Icon": "preferences-desktop-wallpaper",
+        "Version": "1.0"
+    },
+    "X-KDE-ParentApp": "org.kde.plasmashell"
+}

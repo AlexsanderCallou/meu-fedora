@@ -46,10 +46,22 @@ Audacity, FreeCAD, OnlyOffice, VLC.
 
 ## KDE look & feel
 
+Registro inicial de 2026-12-09.
+
 - Global theme: **Breeze Dark** (`org.kde.breezedark.desktop`).
 - Painéis: **3** (maioria `location=0`, um `location=3`).
 - Cores/ícones/fonte/cursor: não capturados nos arquivos padrão (default do
   Breeze Dark ou em chaves diferentes) — reinspecionar se formos clonar o visual.
+
+Verificado na sessão de referência em 2026-12-13.
+
+- Painel superior de 34 px com áreas numeradas, mídia condicional, relógio e
+  clima, CPU/RAM, indicadores nativos, bandeja e Kickoff.
+- Tema do Plasma `meu-fedora` e ícones `meu-fedora-line`. O esquema ativo na
+  conferência era **Nord**. O padrão do instalador é **Catppuccin Mocha**,
+  com Tokyo Night e Nord também disponíveis.
+- Bandeja do OneDrive recompilada com três estados. O FortiClient carrega os
+  ICOs de linha de `/opt/forticlient/images/`.
 
 ## Comandos personalizados (`~/.local/bin`) — decidido com o dono
 
