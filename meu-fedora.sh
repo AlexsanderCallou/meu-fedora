@@ -689,7 +689,7 @@ kwin_set_shortcut() {
 
 bind_launcher_shortcut() {
   local runner="['org.kde.krunner.desktop','_launch','KRunner','KRunner']"
-  local launcher="['org.meufedora.launcher.desktop','_launch','Pesquisa meu-fedora','Pesquisa meu-fedora']"
+  local launcher="['org.meufedora.launcher.desktop','_launch','Farol','Farol']"
   local shortcut=268435488 entry='([268435488, 0, 0, 0],)'
   local owners keys remaining result
 
@@ -727,8 +727,8 @@ bind_launcher_shortcut() {
 
 step_kde_launcher() {
   [ "${XDG_SESSION_TYPE:-}" = wayland ] || return 0
-  if ! ask_yn "Usar o lançador meu-fedora no Meta+Espaço?" n; then return 0; fi
-  step "Lançador meu-fedora"
+  if ! ask_yn "Usar o Farol no Meta+Espaço?" n; then return 0; fi
+  step "Farol"
 
   local here data desktop executable exec_value path
   here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -737,7 +737,7 @@ step_kde_launcher() {
   executable="$HOME/.local/bin/meu-fedora-launcher"
   if ! have qml-qt6 || ! rpm_have plasma-milou || ! rpm_have layer-shell-qt || ! rpm_have plasma5support; then
     as_root dnf install -y qt6-qtdeclarative-devel plasma-milou layer-shell-qt plasma5support ||
-      { warn "dependências do lançador indisponíveis."; return 0; }
+      { warn "dependências do Farol indisponíveis."; return 0; }
   fi
   mkdir -p "$data/meu-fedora/launcher" "$(dirname "$desktop")" "$(dirname "$executable")" || return 0
   for path in "$data/meu-fedora/launcher/Main.qml" "$data/meu-fedora/launcher/web-search" "$desktop" "$executable"; do
@@ -746,7 +746,7 @@ step_kde_launcher() {
   install -m 0644 "$here/launcher/Main.qml" "$data/meu-fedora/launcher/Main.qml" &&
     install -m 0755 "$here/launcher/web-search" "$data/meu-fedora/launcher/web-search" &&
     install -m 0755 "$here/launcher/start" "$executable" ||
-    { warn "falha ao instalar o lançador."; return 0; }
+    { warn "falha ao instalar o Farol."; return 0; }
 
   exec_value="${executable//\\/\\\\\\\\}"
   exec_value="${exec_value//\"/\\\"}"
@@ -754,7 +754,7 @@ step_kde_launcher() {
   cat > "$desktop" <<EOF || { warn "falha ao criar o atalho do lançador."; return 0; }
 [Desktop Entry]
 Type=Application
-Name=Pesquisa meu-fedora
+Name=Farol
 Exec="$exec_value"
 Icon=system-search
 OnlyShowIn=KDE;
@@ -764,9 +764,9 @@ EOF
   if have kbuildsycoca6; then kbuildsycoca6 >/dev/null 2>&1 || true; fi
 
   if have gdbus && [ -n "${DBUS_SESSION_BUS_ADDRESS:-}" ] && bind_launcher_shortcut; then
-    info "Meta+Espaço abre Pesquisa meu-fedora."
+    info "Meta+Espaço abre e fecha o Farol."
   else
-    warn "lançador instalado. Atribua Meta+Espaço em Configurações do Sistema › Atalhos."
+    warn "Farol instalado. Para definir Meta+Espaço, procure Farol em Configurações do Sistema › Atalhos."
   fi
 }
 

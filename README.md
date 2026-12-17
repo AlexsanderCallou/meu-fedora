@@ -95,11 +95,8 @@ outros ambientes ele informa que o tema requer Plasma e segue a instalação.
     itens são preservadas.
     Lê o clima de `~/.config/meu-fedora/clima.env` (pergunta a cidade se ainda
     não existir). Reinicie o `plasmashell` para ver.
-11. **Lançador** (opcional, só KDE Wayland) — **Meta+Espaço** abre a
-    Pesquisa meu-fedora com resultados do KRunner. **Pesquisar na web** ou
-    **Ctrl+Enter** envia a consulta ao buscador configurado no navegador padrão
-    em Chrome, Chromium e Firefox. **Alt+Espaço** abre o KRunner quando esse
-    atalho já está configurado.
+11. **[Farol](#farol)** (opcional, só KDE Wayland) — **Meta+Espaço** abre e
+    fecha o lançador, com resultados do KRunner e busca pelo navegador padrão.
 12. **Papel de parede** (só KDE) — instala a coleção [Ciclo do Dia](#papéis-de-parede--ciclo-do-dia)
     por padrão. Também dá para buscar por texto no **Wallhaven** ou manter o
     papel de parede atual.
@@ -109,6 +106,59 @@ outros ambientes ele informa que o tema requer Plasma e segue a instalação.
 15. **Hostname** — pergunta (default: não mexe).
 16. **Relatório** — resume os próximos passos (reiniciar `plasmashell`, logins
     pendentes, drivers etc.).
+
+## Farol
+
+O Farol é o lançador do meu-fedora. Ele abre centralizado na tela, usa as
+cores do Plasma e lista resultados dos provedores ativos do **KRunner**.
+Conforme os provedores habilitados, você pode abrir aplicativos e arquivos,
+executar comandos ou fazer contas no próprio campo de busca.
+
+### Instalação e requisitos
+
+Use **Fedora KDE Plasma 6 em uma sessão Wayland**. Execute `bash meu-fedora.sh`
+dentro da sessão, aceite o tema e responda **sim** a **Usar o Farol no
+Meta+Espaço?**. O padrão é pular essa etapa. O instalador adiciona as
+dependências que faltarem e registra **Farol** no menu de aplicativos.
+
+| Dependência | Para que serve |
+| --- | --- |
+| `qt6-qtdeclarative-devel` | Fornece o `qml-qt6`, que executa a interface. |
+| `plasma-milou` | Fornece o modelo QML com os resultados do KRunner. |
+| `layer-shell-qt` | Posiciona a janela e dá foco ao campo de busca no Wayland. |
+| `plasma5support` | Executa a integração com o navegador a partir do QML. |
+
+A etapa usa o D-Bus da sessão para cadastrar o atalho global. A execução
+usa o `systemd` do usuário e o `flock` para alternar entre abrir e fechar
+uma única instância. A busca na web usa o `xdg-mime` para identificar o
+navegador padrão. Essas ferramentas vêm na instalação usual do Fedora KDE.
+
+### Uso
+
+| Ação | Comando |
+| --- | --- |
+| Abrir ou fechar | **Meta+Espaço**. Você também pode abrir pelo menu **Farol**. |
+| Fechar | **Esc** ou clique fora da caixa de busca. |
+| Abrir um resultado | Use **↑** e **↓** para selecionar e pressione **Enter**, ou clique no resultado. |
+| Pesquisar na web | Digite a consulta e pressione **Ctrl+Enter** ou clique em **Pesquisar na web**. |
+
+A busca na web usa o mecanismo de busca do **navegador padrão**, com
+suporte a **Chrome, Chromium e Firefox**. Para escolher o navegador, abra
+**Configurações do Sistema › Aplicativos padrão**. Para trocar o buscador,
+use as configurações do próprio navegador. A consulta só é enviada ao
+navegador quando você aciona **Pesquisar na web**.
+
+### Atalhos e diagnóstico
+
+Se **Meta+Espaço** pertencer ao KRunner, o instalador passa esse atalho ao
+Farol e preserva os outros, como **Alt+Espaço** quando já estiver configurado.
+Se o atalho pertencer a outro aplicativo, abra **Configurações do Sistema ›
+Atalhos**, procure **Farol** e escolha uma combinação disponível. Também é ali
+que você pode devolver **Meta+Espaço** ao KRunner.
+
+Se o Farol não abrir pelo atalho, tente pelo menu de aplicativos ou rode
+`~/.local/bin/meu-fedora-launcher` no terminal. Para ver erros de execução,
+use `journalctl --user -u meu-fedora-launcher.service -b`.
 
 ## Papéis de parede — Ciclo do Dia
 
@@ -137,8 +187,8 @@ longo do dia. O ciclo usa o horário local e funciona offline.
 - Apps Flatpak: edite o array `FLATPAK_APPS` no script.
 - Versão do FortiClient: variável `FORTICLIENT_VER`.
 - Comandos: adicione/edite arquivos em `bin/` (são copiados para `~/.local/bin`).
-- Lançador. O QML fica em `launcher/Main.qml` e usa as cores ativas do KDE.
-  Os atalhos podem ser ajustados em **Configurações do Sistema › Atalhos**.
+- Farol. A interface fica em [`launcher/Main.qml`](launcher/Main.qml) e a
+  integração com o navegador em [`launcher/web-search`](launcher/web-search).
 - Visual: as paletas ficam embutidas no script. Para alternar entre as instaladas,
   abra **Configurações do Sistema** e procure por **Cores**. O instalador também
   pergunta a distância entre janelas em mosaico e a altura do painel.

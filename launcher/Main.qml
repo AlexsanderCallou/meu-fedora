@@ -11,7 +11,7 @@ import org.kde.plasma.plasma5support as PlasmaSupport
 
 Window {
     id: launcher
-    title: "Pesquisa meu-fedora"
+    title: "Farol"
     width: Screen.width
     height: Screen.height
     color: "transparent"

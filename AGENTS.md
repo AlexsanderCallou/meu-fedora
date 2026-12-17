@@ -87,8 +87,9 @@ Perguntado na hora (não versionado): git `user.email` (no passo do terminal),
   é selecionado nas configurações do Plasma e o clima vem desligado.
   **Wallhaven** (`com.plasma.wallpaper.wallhaven`, busca por **texto**) e manter
   o papel de parede atual continuam disponíveis no instalador.
-- Lançador opcional no Wayland. **Meta+Espaço** abre a Pesquisa meu-fedora
-  com o mecanismo de busca do KRunner. Preserve os outros atalhos do KRunner.
+- **Farol** é o lançador opcional no Wayland. **Meta+Espaço** abre e fecha o
+  Farol, que usa o mecanismo de busca do KRunner. Preserve os outros atalhos
+  do KRunner.
 - Snapshots: **snapper** + **btrfs-assistant** (disco btrfs + LUKS); o script
   **configura as regras**, não instala do zero (já vêm no Fedora KDE).
 - Programas de terceiros habituais (repos próprios): **Google Chrome**,
