@@ -20,9 +20,10 @@ carregar a versão nova. No Fedora KDE, use `systemctl --user restart plasma-pla
 | [Refúgio Pixel](org.meufedora.ciclodia/contents/images/refugio-pixel/base.webp) | Quarto retrô em pixel art, computador antigo, livros e janela para o sertão. |
 
 As imagens ficam em `org.meufedora.ciclodia/contents/images/<id>/base.webp`
-e têm 1672×941 px. O Plasma enquadra a arte em cada tela. A coleção mantém a
-[painel de referência aprovado](referencias/colecao-aprovada.webp) e o
-[pacote inicial](referencias/meu-fedora-wallpapers-parcial.zip) em
+e têm 1672×941 px. O Plasma enquadra a arte em cada tela. A
+[prévia da coleção](colecao.webp) mostra o Refúgio Pixel atualizado.
+O [painel de referência original](referencias/colecao-aprovada.webp) e o
+[pacote inicial](referencias/meu-fedora-wallpapers-parcial.zip) ficam em
 `referencias/`.
 
 ## Iluminação e clima

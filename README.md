@@ -165,7 +165,7 @@ use `journalctl --user -u meu-fedora-launcher.service -b`.
 Oito cenários ilustrados e uma paisagem procedural mudam de iluminação ao
 longo do dia. O ciclo usa o horário local e funciona offline.
 
-![Prévia da coleção Ciclo do Dia com Sertão Vivo, Sertão, Sertão Cartoon, Horizonte, Horizonte Nord, Refúgio Penthouse, Refúgio Hacker e Refúgio Pixel](wallpapers/referencias/colecao-aprovada.webp)
+![Prévia da coleção Ciclo do Dia com Sertão Vivo, Sertão, Sertão Cartoon, Horizonte, Horizonte Nord, Refúgio Penthouse, Refúgio Hacker e Refúgio Pixel](wallpapers/colecao.webp)
 
 1. No Fedora KDE, aceite o tema e escolha **Ciclo do Dia** na etapa de papel
    de parede. Depois da instalação, reinicie o Plasma Shell como indicado no
