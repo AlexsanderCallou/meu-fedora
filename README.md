@@ -117,6 +117,8 @@ outros ambientes ele informa que o tema requer Plasma e segue a instalação.
   Para trocar, clique com o botão direito na área de trabalho e abra as
   configurações de papel de parede. Se escolher Wallhaven durante a instalação,
   o script pergunta o termo de busca.
+  A coleção de oito cenários em desenvolvimento está documentada em
+  [`wallpapers/README.md`](wallpapers/README.md).
 - Visual: as paletas ficam embutidas no script. Para alternar entre as instaladas,
   abra **Configurações do Sistema** e procure por **Cores**. O instalador também
   pergunta a distância entre janelas em mosaico e a altura do painel.
