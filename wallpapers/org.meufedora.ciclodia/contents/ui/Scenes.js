@@ -2,7 +2,7 @@
 
 var entries = [
     { id: "procedural", name: "Paisagem procedural" },
-    { id: "sertao-vivo", name: "Sertão Vivo" },
+    { id: "sertao-vivo", name: "Sertão Vivo", cycle: true },
     { id: "sertao", name: "Sertão" },
     { id: "sertao-cartoon", name: "Sertão Cartoon" },
     { id: "horizonte", name: "Horizonte" },

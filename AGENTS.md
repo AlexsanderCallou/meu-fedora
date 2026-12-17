@@ -82,7 +82,10 @@ Perguntado na hora (não versionado): git `user.email` (no passo do terminal),
   cadeado pequeno quando a VPN está conectada) e **OneDrive** (nuvem, seta
   circular dentro da nuvem ou nuvem cortada). Originais do FortiClient recebem
   backup com timestamp. O OneDrive incorpora os SVGs durante a compilação.
-- Papel de parede: **Ciclo do Dia** por padrão, com cores pelo horário local.
+- Papel de parede: **Ciclo do Dia** por padrão. O cenário troca de **pintura**
+  por horário (aurora, manhã, meio-dia, tarde, crepúsculo, noite) × clima
+  (limpo, nublado, chuvoso), sem efeitos animados. Só o **Sertão Vivo** tem
+  as 18 versões; os outros sete ainda usam arte única + véu de cor (piloto).
   A coleção tem oito cenários ilustrados e a paisagem procedural. O cenário
   é selecionado nas configurações do Plasma e o clima vem desligado.
   **Wallhaven** (`com.plasma.wallpaper.wallhaven`, busca por **texto**) e manter
@@ -112,8 +115,8 @@ Perguntado na hora (não versionado): git `user.email` (no passo do terminal),
 
 ```bash
 bash -n meu-fedora.sh              # sintaxe
-```
 node --test 'tests/**/*.test.mjs'  # lógica pura (papel de parede etc.)
+```
 
 ## Eukosmia
 

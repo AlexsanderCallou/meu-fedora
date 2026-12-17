@@ -26,20 +26,27 @@ O [painel de referência original](referencias/colecao-aprovada.webp) e o
 [pacote inicial](referencias/meu-fedora-wallpapers-parcial.zip) ficam em
 `referencias/`.
 
-## Iluminação e clima
+## Horário e clima
 
-O plugin lê o relógio local a cada 30 segundos. Cada arte usa uma camada
-de iluminação interpolada para amanhecer, dia, fim de tarde e noite. A
-composição permanece alinhada durante as transições, inclusive sem internet.
-A paisagem procedural continua como seleção inicial e serve de fallback se
-uma imagem estiver indisponível.
+O **Sertão Vivo** tem uma pintura para cada combinação de horário e clima:
+aurora, manhã, meio-dia, tarde, crepúsculo e noite, com céu limpo, nublado
+ou chuvoso. São 18 imagens com a mesma composição, em
+`images/sertao-vivo/<horario>-<clima>.webp`. O plugin confere o relógio a
+cada 30 segundos e funde a imagem nova sobre a anterior em 3 segundos
+quando o horário ou o clima mudam. As regras estão em
+[`ai/specifications/2026-12-17-ciclo-do-dia-v1.md`](../ai/specifications/2026-12-17-ciclo-do-dia-v1.md).
 
-**Ajustar a iluminação com o clima local** vem desligado. Se ativado, busque
-pelo nome da cidade e selecione o resultado com o estado e o país corretos.
-Você também pode digitar **Recife - PE - Brasil** para restringir a busca.
-O Open-Meteo usa as coordenadas do resultado para consultar a cobertura de
-nuvens. O instalador pode preencher a localidade a partir do arquivo
-`~/.config/meu-fedora/clima.env`.
+Os outros sete cenários ainda têm uma arte só. Neles, o plugin aplica um
+véu de cor pelo horário e um tom cinza pela cobertura de nuvens. O véu
+escurece e tinge a arte, mas não muda a luz pintada nela.
+
+**Ajustar a iluminação com o clima local** vem desligado. Desligado, o
+clima fica como céu limpo e o dia segue horários fixos: nascer às 06:00 e
+pôr do sol às 18:00. Ligado, o Open-Meteo informa o tempo atual e o nascer
+e o pôr do sol de hoje na sua cidade. Busque pelo nome da cidade e
+selecione o resultado com o estado e o país corretos. Você também pode
+digitar **Recife - PE - Brasil** para restringir a busca. O instalador pode
+preencher a localidade a partir do arquivo `~/.config/meu-fedora/clima.env`.
 
 ## Artes
 

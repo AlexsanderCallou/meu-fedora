@@ -2,12 +2,26 @@ import QtQuick
 import QtQuick.Shapes
 import org.kde.plasma.plasmoid
 import "Scenes.js" as Scenes
+import "Cycle.js" as Cycle
 
 WallpaperItem {
     id: root
 
     readonly property string scene: configuration?.Scene ?? "procedural"
     readonly property string sceneId: Scenes.entries[Scenes.indexOf(scene)].id
+    // Cenário com uma imagem por horário × clima (sem véu de cor).
+    readonly property bool cycleScene: Scenes.entries[Scenes.indexOf(scene)].cycle === true
+    readonly property string phase: Cycle.phaseAt(minuteOfDay, weather.sunrise, weather.sunset)
+    readonly property string climate: Cycle.climateFor(weather.weatherCode)
+    readonly property string cycleSource: cycleScene
+        ? "../images/" + sceneId + "/" + Cycle.imageName(phase, climate) : ""
+    readonly property bool artReady: cycleScene
+        ? layerA.status === Image.Ready || layerB.status === Image.Ready
+        : art.status === Image.Ready
+    // Duas camadas para a fusão: a nova imagem carrega escondida e aparece por cima.
+    property bool showA: true
+    property string sourceA: ""
+    property string sourceB: ""
 
     // Horário em minutos, cores de céu/horizonte/silhueta e intensidade da luz.
     readonly property var phases: [
@@ -48,6 +62,30 @@ WallpaperItem {
                 mix(from[3], to[3], blend), from[4] + (to[4] - from[4]) * blend]
     }
 
+    onCycleSourceChanged: showCycle(cycleSource)
+    Component.onCompleted: showCycle(cycleSource)
+
+    function showCycle(source) {
+        if (source === "" || source === (showA ? sourceA : sourceB))
+            return
+        if (showA)
+            sourceB = source
+        else
+            sourceA = source
+    }
+
+    function layerStatus(isA, status) {
+        if (status === Image.Ready && isA !== showA && (isA ? sourceA : sourceB) !== "")
+            showA = isA
+        else if (status === Image.Error) {
+            const base = "../images/" + sceneId + "/base.webp"
+            if (isA && sourceA !== base)
+                sourceA = base
+            else if (!isA && sourceB !== base)
+                sourceB = base
+        }
+    }
+
     Timer {
         interval: 30000
         running: true
@@ -64,7 +102,7 @@ WallpaperItem {
 
     Rectangle {
         anchors.fill: parent
-        visible: art.status !== Image.Ready
+        visible: !root.artReady
         gradient: Gradient {
             GradientStop { position: 0.0; color: root.scenePalette[0] }
             GradientStop { position: 0.58; color: root.scenePalette[1] }
@@ -75,7 +113,7 @@ WallpaperItem {
     Shape {
         id: hills
         anchors.fill: parent
-        visible: art.status !== Image.Ready
+        visible: !root.artReady
 
         ShapePath {
             strokeWidth: -1
@@ -106,7 +144,7 @@ WallpaperItem {
     Image {
         id: art
         anchors.fill: parent
-        source: root.sceneId === "procedural" ? "" : "../images/" + root.sceneId + "/base.webp"
+        source: root.sceneId === "procedural" || root.cycleScene ? "" : "../images/" + root.sceneId + "/base.webp"
         fillMode: Image.PreserveAspectCrop
         asynchronous: true
         visible: status === Image.Ready
@@ -134,8 +172,33 @@ WallpaperItem {
         }
     }
 
+    Image {
+        id: layerA
+        anchors.fill: parent
+        visible: root.cycleScene
+        source: root.sourceA
+        fillMode: Image.PreserveAspectCrop
+        asynchronous: true
+        opacity: root.showA ? 1 : 0
+        Behavior on opacity { NumberAnimation { duration: 3000 } }
+        onStatusChanged: root.layerStatus(true, status)
+    }
+
+    Image {
+        id: layerB
+        anchors.fill: parent
+        visible: root.cycleScene
+        source: root.sourceB
+        fillMode: Image.PreserveAspectCrop
+        asynchronous: true
+        opacity: root.showA ? 0 : 1
+        Behavior on opacity { NumberAnimation { duration: 3000 } }
+        onStatusChanged: root.layerStatus(false, status)
+    }
+
     Rectangle {
         anchors.fill: parent
+        visible: !root.cycleScene
         color: "#344557"
         opacity: weather.cloudiness * 0.23
         Behavior on opacity { NumberAnimation { duration: 1500 } }
