@@ -113,3 +113,26 @@ Perguntado na hora (não versionado): git `user.email` (no passo do terminal),
 ```bash
 bash -n meu-fedora.sh              # sintaxe
 ```
+node --test 'tests/**/*.test.mjs'  # lógica pura (papel de parede etc.)
+
+## Eukosmia
+
+- Technology: other: bash (com plugins QML/JS do Plasma)
+- Profile: simplificado
+- Official language: pt-BR
+- Conversation language: pt-BR
+- Memory: ai-memory
+
+### Baseline (adoção em 2026-12-17)
+
+Só as regras universais valem (não há padrão Eukosmia para bash/QML).
+Divergências aceitas como conhecidas:
+
+- **Sem `src/`**: o código de produção fica em pastas por componente na raiz
+  (`meu-fedora.sh`, `bin/`, `kwin/`, `launcher/`, `plasmoid/`,
+  `plasma-theme/`, `icons/`, `wallpapers/`). Componente novo entra como pasta
+  na raiz, no mesmo estilo.
+- **`tests/`** cobre só a lógica pura testável com `node --test`; o resto
+  segue validado com `bash -n` e na máquina real.
+
+Specs ficam em `ai/specifications/`, planos em `ai/plans/`.

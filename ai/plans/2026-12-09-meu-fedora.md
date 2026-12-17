@@ -8,7 +8,7 @@
 
 **Tech Stack:** Bash puro; `dnf`, `flatpak`, `kwriteconfig6`, `snapper`, `hostnamectl`.
 
-**Spec:** `docs/superpowers/specs/2026-12-09-meu-fedora-design.md` (+ `AGENTS.md`, `docs/inventario.md`).
+**Spec:** `ai/specifications/2026-12-09-meu-fedora-design.md` (+ `AGENTS.md`, `docs/inventario.md`).
 
 ## Global Constraints
 
