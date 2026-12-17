@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+query="${1:-}"
+[[ "$query" =~ [^[:space:]] ]] || exit 1
+browser="$(xdg-mime query default x-scheme-handler/https)"
+case "$browser" in
+    google-chrome.desktop|google-chrome-stable.desktop)
+        command=(google-chrome-stable "? $query")
+        ;;
+    com.google.Chrome.desktop)
+        command=(flatpak run com.google.Chrome "? $query")
+        ;;
+    chromium.desktop|chromium-browser.desktop)
+        if command -v chromium >/dev/null; then
+            command=(chromium "? $query")
+        else
+            command=(chromium-browser "? $query")
+        fi
+        ;;
+    org.chromium.Chromium.desktop)
+        command=(flatpak run org.chromium.Chromium "? $query")
+        ;;
+    firefox.desktop|org.mozilla.firefox.desktop)
+        # O Firefox espera um parâmetro após --search; um hífen isolado
+        # no início faria a consulta ser interpretada como outra opção.
+        [[ "$query" == -* ]] && query=" $query"
+        if command -v firefox >/dev/null; then
+            command=(firefox --search "$query")
+        else
+            command=(flatpak run org.mozilla.firefox --search "$query")
+        fi
+        ;;
+    *)
+        printf 'A busca direta ainda não está integrada para este navegador.\n'
+        exit 1
+        ;;
+esac
+
+# O navegador pode permanecer aberto depois que o lançador encerrar.
+if ! systemd-run --user --quiet --collect --service-type=exec --expand-environment=no -- "${command[@]}"; then
+    printf 'Não foi possível abrir a busca no navegador padrão.\n'
+    exit 1
+fi

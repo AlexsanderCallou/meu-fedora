@@ -95,15 +95,41 @@ outros ambientes ele informa que o tema requer Plasma e segue a instalação.
     itens são preservadas.
     Lê o clima de `~/.config/meu-fedora/clima.env` (pergunta a cidade se ainda
     não existir). Reinicie o `plasmashell` para ver.
-11. **Papel de parede** (só KDE) — o padrão é **Ciclo do Dia**, uma paisagem
-    local que muda de cor com a hora. Também dá para buscar por texto no
-    **Wallhaven** ou manter o papel de parede atual.
-12. **Comandos** — instala em `~/.local/bin`: `reset-forticlient`, `clima`,
+11. **Lançador** (opcional, só KDE Wayland) — **Meta+Espaço** abre a
+    Pesquisa meu-fedora com resultados do KRunner. **Pesquisar na web** ou
+    **Ctrl+Enter** envia a consulta ao buscador configurado no navegador padrão
+    em Chrome, Chromium e Firefox. **Alt+Espaço** abre o KRunner quando esse
+    atalho já está configurado.
+12. **Papel de parede** (só KDE) — instala a coleção [Ciclo do Dia](#papéis-de-parede--ciclo-do-dia)
+    por padrão. Também dá para buscar por texto no **Wallhaven** ou manter o
+    papel de parede atual.
+13. **Comandos** — instala em `~/.local/bin`: `reset-forticlient`, `clima`,
     `cheatsheet` e o `fedora-system-snapshot` (em `/usr/local/bin`).
-13. **Snapshots** — aplica regras do `snapper` (timeline off; retenção 7d/3m/2a).
-14. **Hostname** — pergunta (default: não mexe).
-15. **Relatório** — resume os próximos passos (reiniciar `plasmashell`, logins
+14. **Snapshots** — aplica regras do `snapper` (timeline off; retenção 7d/3m/2a).
+15. **Hostname** — pergunta (default: não mexe).
+16. **Relatório** — resume os próximos passos (reiniciar `plasmashell`, logins
     pendentes, drivers etc.).
+
+## Papéis de parede — Ciclo do Dia
+
+Oito cenários ilustrados e uma paisagem procedural mudam de iluminação ao
+longo do dia. O ciclo usa o horário local e funciona offline.
+
+![Prévia da coleção Ciclo do Dia com Sertão Vivo, Sertão, Sertão Cartoon, Horizonte, Horizonte Nord, Refúgio Penthouse, Refúgio Hacker e Refúgio Pixel](wallpapers/referencias/colecao-aprovada.webp)
+
+1. No Fedora KDE, aceite o tema e escolha **Ciclo do Dia** na etapa de papel
+   de parede. Depois da instalação, reinicie o Plasma Shell como indicado no
+   relatório.
+2. Clique com o botão direito na área de trabalho e abra **Configurar área de
+   trabalho e papel de parede**. Em **Ciclo do Dia**, escolha um **Cenário** e
+   clique em **Aplicar**.
+3. Para usar a cobertura de nuvens na iluminação, marque **Ajustar a iluminação
+   com o clima local**. Se o instalador já tiver encontrado a cidade do relógio,
+   ela aparecerá no campo **Localidade**. Para trocar ou definir a cidade, digite
+   um nome como **Recife - PE - Brasil**, clique em **Buscar**, selecione o
+   resultado e clique em **Aplicar**.
+
+[Abra as artes individuais e veja como a coleção funciona.](wallpapers/README.md)
 
 ## Customização (para quem forka)
 
@@ -111,14 +137,8 @@ outros ambientes ele informa que o tema requer Plasma e segue a instalação.
 - Apps Flatpak: edite o array `FLATPAK_APPS` no script.
 - Versão do FortiClient: variável `FORTICLIENT_VER`.
 - Comandos: adicione/edite arquivos em `bin/` (são copiados para `~/.local/bin`).
-- Papel de parede: o **Ciclo do Dia** acompanha o relógio local, com tons frios
-  durante o dia, quentes no fim da tarde e vinho a partir das 23h. As paletas e
-  os horários ficam em `wallpapers/org.meufedora.ciclodia/contents/ui/main.qml`.
-  Para trocar, clique com o botão direito na área de trabalho e abra as
-  configurações de papel de parede. Se escolher Wallhaven durante a instalação,
-  o script pergunta o termo de busca.
-  A coleção de oito cenários em desenvolvimento está documentada em
-  [`wallpapers/README.md`](wallpapers/README.md).
+- Lançador. O QML fica em `launcher/Main.qml` e usa as cores ativas do KDE.
+  Os atalhos podem ser ajustados em **Configurações do Sistema › Atalhos**.
 - Visual: as paletas ficam embutidas no script. Para alternar entre as instaladas,
   abra **Configurações do Sistema** e procure por **Cores**. O instalador também
   pergunta a distância entre janelas em mosaico e a altura do painel.

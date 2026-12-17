@@ -1,46 +1,50 @@
 # Coleção de papéis de parede — Ciclo do Dia
 
-O projeto já possui o plugin `org.meufedora.ciclodia`, instalado pelo `meu-fedora.sh` via `kpackagetool6`. Reaproveitar o pacote existente e manter a paisagem procedural como alternativa. Não criar novo serviço ou instalador.
+No **KDE Plasma 6**, escolha **Configurar área de trabalho e papel de parede ›
+Tipo de papel de parede › Ciclo do Dia**. Em **Cenário**, selecione uma das oito
+artes ou a paisagem procedural e clique em **Aplicar**. O instalador oferece
+Ciclo do Dia, Wallhaven ou manter o papel de parede atual.
 
-## Direção artística aprovada
+Ao atualizar o plugin com ele já em uso, recarregue o Plasma Shell para
+carregar a versão nova. No Fedora KDE, use `systemctl --user restart plasma-plasmashell.service`.
 
-| ID | Tema | Composição | Estado neste pacote |
-|---|---|---|---|
-| sertao-vivo | Sertão Vivo | Ipê amarelo, casa branca, capela, serra e mandacarus. | Nova arte individual |
-| sertao | Sertão | Silhuetas chapadas, camadas alaranjadas, sol e cactos. | Arte individual anterior, próxima à referência |
-| sertao-cartoon | Sertão Cartoon | Varanda nordestina, telhas de barro, palma com frutos, traço cartoon. | Pendente |
-| horizonte | Horizonte | Lago aberto, montanhas, reflexo do sol. | Pendente |
-| horizonte-nord | Horizonte Nord | Coníferas, montanhas nevadas, rochas e neblina. | Pendente |
-| refugio-penthouse | Refúgio Penthouse | Apartamento, poltrona, estantes e cidade ao entardecer. | Pendente |
-| refugio-hacker | Refúgio Hacker | Oficina industrial aconchegante, servidores, ferramentas, ciano e âmbar, sem mascotes. | Pendente |
-| refugio-pixel | Refúgio Pixel | Quarto retrô em pixel art, computador antigo, livros e janela para o sertão. | Pendente |
+| Cenário | Arte individual |
+|---|---|
+| [Sertão Vivo](org.meufedora.ciclodia/contents/images/sertao-vivo/base.webp) | Ipê amarelo, casa branca, capela, serra e mandacarus. |
+| [Sertão](org.meufedora.ciclodia/contents/images/sertao/base.webp) | Silhuetas chapadas, camadas alaranjadas, sol e cactos. |
+| [Sertão Cartoon](org.meufedora.ciclodia/contents/images/sertao-cartoon/base.webp) | Varanda nordestina, telhas de barro e palma frutífera em traço cartoon. |
+| [Horizonte](org.meufedora.ciclodia/contents/images/horizonte/base.webp) | Lago aberto, montanhas e reflexo do sol. |
+| [Horizonte Nord](org.meufedora.ciclodia/contents/images/horizonte-nord/base.webp) | Coníferas, montanhas nevadas, rochas e neblina. |
+| [Refúgio Penthouse](org.meufedora.ciclodia/contents/images/refugio-penthouse/base.webp) | Apartamento, poltrona, estantes e cidade ao entardecer. |
+| [Refúgio Hacker](org.meufedora.ciclodia/contents/images/refugio-hacker/base.webp) | Oficina aconchegante, servidores, ferramentas e luz em ciano e âmbar. |
+| [Refúgio Pixel](org.meufedora.ciclodia/contents/images/refugio-pixel/base.webp) | Quarto retrô em pixel art, computador antigo, livros e janela para o sertão. |
 
-As artes individuais devem ser panorâmicas, sem títulos, marcas ou pessoas. A montagem aprovada é referência, não wallpaper definitivo. A pasta `referencias/` é material de trabalho, fora do plugin.
+As imagens ficam em `org.meufedora.ciclodia/contents/images/<id>/base.webp`
+e têm 1672×941 px. O Plasma enquadra a arte em cada tela. A coleção mantém a
+[painel de referência aprovado](referencias/colecao-aprovada.webp) e o
+[pacote inicial](referencias/meu-fedora-wallpapers-parcial.zip) em
+`referencias/`.
 
-## Local proposto
+## Iluminação e clima
 
-```
-wallpapers/
-  README.md
-  org.meufedora.ciclodia/
-    metadata.json                       # existente
-    contents/
-      ui/main.qml                       # existente
-      ui/config.qml                     # futuro
-      config/main.xml                   # futuro
-      images/<id>/base.webp              # recursos de cada cenário
-```
+O plugin lê o relógio local a cada 30 segundos. Cada arte usa uma camada
+de iluminação interpolada para amanhecer, dia, fim de tarde e noite. A
+composição permanece alinhada durante as transições, inclusive sem internet.
+A paisagem procedural continua como seleção inicial e serve de fallback se
+uma imagem estiver indisponível.
 
-Formato WebP escolhido para reduzir o peso dos recursos locais. As duas imagens individuais neste pacote têm resolução de 1672×941 (aproximadamente 16:9); não são 4K. As seis restantes ainda precisam ser geradas individualmente conforme a referência.
+**Ajustar a iluminação com o clima local** vem desligado. Se ativado, busque
+pelo nome da cidade e selecione o resultado com o estado e o país corretos.
+Você também pode digitar **Recife - PE - Brasil** para restringir a busca.
+O Open-Meteo usa as coordenadas do resultado para consultar a cobertura de
+nuvens. O instalador pode preencher a localidade a partir do arquivo
+`~/.config/meu-fedora/clima.env`.
 
-## Dinamismo (a implementar)
+## Artes
 
-- Reutilizar relógio local, timer de 30 segundos e interpolação suave já existentes no QML.
-- Selecionar cenário nas configurações do wallpaper do Plasma, sem exceder o limite de três opções por pergunta do instalador.
-- Usar variantes de iluminação alinhadas ou camadas independentes, com transições contínuas, mantendo a composição.
-- Clima opcional, desligado por padrão, podendo reaproveitar `~/.config/meu-fedora/clima.env`. Ciclo diário offline.
-- Validar Plasma 6/Wayland antes de tornar a coleção padrão.
-
-## Estado
-
-Pacote parcial. Não altera o QML, o instalador ou a seleção atual do wallpaper. As imagens são recursos estáticos; a iluminação dinâmica não está implementada para elas. A referência aprovada está preservada no arquivo [`referencias/colecao-aprovada.png`](referencias/colecao-aprovada.png). O ZIP original está disponível em [`referencias/meu-fedora-wallpapers-parcial.zip`](referencias/meu-fedora-wallpapers-parcial.zip), para preservar o material de trabalho sem instalar o arquivo compactado no Plasma.
+Sertão Vivo e Sertão vêm do pacote inicial. As seis artes restantes foram
+geradas com ImageGen a partir da composição de cada cena na referência
+aprovada. A instrução comum foi produzir um wallpaper panorâmico individual
+em 16:9, estendendo a cena até as bordas e sem títulos, marcas, pessoas ou
+elementos de interface. A descrição de cada cena na tabela resume o restante
+da instrução usada para ela.

@@ -580,7 +580,7 @@ install_diurnal_wallpaper() {
       return 0
     fi
     backups="${XDG_CACHE_HOME:-$HOME/.cache}/meu-fedora"
-    mkdir -p "$backups" && cp -a "$dest" "$backups/$plugin.bak-$(date +%Y%m%d-%H%M%S)" || return 1
+    mkdir -p "$backups" && cp -a "$dest" "$backups/$plugin.bak-$(date +%Y%m%d-%H%M%S-%N)" || return 1
     kpackagetool6 --type Plasma/Wallpaper --upgrade "$pkg"
   else
     kpackagetool6 --type Plasma/Wallpaper --install "$pkg"
@@ -588,11 +588,11 @@ install_diurnal_wallpaper() {
 }
 
 configure_plasma_wallpaper() {
-  local modo plugin query cfg cns n k
+  local modo plugin query cfg cns n k climate lat="" lon="" place="" saved_lat saved_lon saved_place applied=0
   local data_home="${XDG_DATA_HOME:-$HOME/.local/share}"
   cfg="${XDG_CONFIG_HOME:-$HOME/.config}/plasma-org.kde.plasma.desktop-appletsrc"
   modo="$(ask_choice "Qual papel de parede usar?" \
-    "Ciclo do Dia (cores pelo horário local)" "Wallhaven (busca por texto)" "Manter o atual")"
+    "Ciclo do Dia (cenários com iluminação pelo horário)" "Wallhaven (busca por texto)" "Manter o atual")"
   case "$modo" in
     "Manter o atual") return 0 ;;
     Wallhaven*)
@@ -609,6 +609,12 @@ configure_plasma_wallpaper() {
       if ! install_diurnal_wallpaper "$plugin"; then
         warn "falha ao instalar o papel de parede Ciclo do Dia."
         return 0
+      fi
+      climate="${XDG_CONFIG_HOME:-$HOME/.config}/meu-fedora/clima.env"
+      if [ -r "$climate" ]; then
+        lat="$(sed -n 's/^LAT=//p' "$climate" | head -1)"
+        lon="$(sed -n 's/^LON=//p' "$climate" | head -1)"
+        place="$(sed -n 's/^PLACE=//p' "$climate" | head -1)"
       fi
       ;;
   esac
@@ -632,24 +638,136 @@ configure_plasma_wallpaper() {
                "PurityNSFW=false" "FillMode=2"; do
         kwriteconfig6 --file "$cfg" --group Containments --group "$n" \
           --group Wallpaper --group "$plugin" --group General \
-          --key "${k%%=*}" "${k#*=}" || warn "kwriteconfig falhou (${k%%=*})"
+          --key "${k%%=*}" -- "${k#*=}" || warn "kwriteconfig falhou (${k%%=*})"
       done
+    elif [ -n "$lat" ] && [ -n "$lon" ] && have kreadconfig6; then
+      local -a wallpaper_config=(--file "$cfg" --group Containments --group "$n"
+        --group Wallpaper --group "$plugin" --group General)
+      if saved_lat="$(kreadconfig6 "${wallpaper_config[@]}" --key Latitude)" &&
+         saved_lon="$(kreadconfig6 "${wallpaper_config[@]}" --key Longitude)" &&
+         saved_place="$(kreadconfig6 "${wallpaper_config[@]}" --key Place)" &&
+         [[ -z "$saved_lat" || "$saved_lat" == "$lat" ]] &&
+         [[ -z "$saved_lon" || "$saved_lon" == "$lon" ]] && [ -z "$saved_place" ]; then
+        if { [ -n "$saved_lat" ] || kwriteconfig6 "${wallpaper_config[@]}" --key Latitude -- "$lat"; } &&
+           { [ -n "$saved_lon" ] || kwriteconfig6 "${wallpaper_config[@]}" --key Longitude -- "$lon"; }; then
+          if [ -n "$place" ]; then
+            kwriteconfig6 "${wallpaper_config[@]}" --key Place -- "$place" || warn "falha ao salvar o nome da localidade do papel de parede."
+          fi
+        else
+          warn "falha ao salvar a localidade do papel de parede."
+        fi
+      fi
     fi
     if kwriteconfig6 --file "$cfg" --group Containments --group "$n" --key wallpaperplugin "$plugin"; then
       REPORT_PLASMA=1
+      applied=1
       info "papel de parede configurado na área $n — $modo"
     else
       warn "falha ao configurar o papel de parede na área $n."
     fi
   done
+  if [ "$applied" = 1 ] && [ "$plugin" = "org.meufedora.ciclodia" ]; then
+    info "Após recarregar o Plasma, escolha um cenário em 'Configurar área de trabalho e papel de parede'."
+    info "Para usar o clima, marque 'Ajustar a iluminação com o clima local' e confirme ou busque a cidade."
+  fi
+}
+
+# Atalhos de sessão do Plasma. Os argumentos após a ação são tipos GVariant.
+kglobal_call() {
+  local method="$1"
+  shift
+  gdbus call --session --dest org.kde.kglobalaccel --object-path /kglobalaccel \
+    --method "org.kde.KGlobalAccel.$method" "$@"
 }
 
 # Aplica o atalho de uma ação do KWin via KGlobalAccel. flags=4 = aplica e
 # persiste. Flags literais (não usar variável com word-splitting: o gdbus
 # reparte errado e cai no "usage"). Uso: kwin_set_shortcut '<actionId>' '<keys>'.
 kwin_set_shortcut() {
-  gdbus call --session --dest org.kde.kglobalaccel --object-path /kglobalaccel \
-    --method org.kde.KGlobalAccel.setShortcutKeys "$1" "$2" 4 >/dev/null 2>&1
+  kglobal_call setShortcutKeys "$1" "$2" 4 >/dev/null 2>&1
+}
+
+bind_launcher_shortcut() {
+  local runner="['org.kde.krunner.desktop','_launch','KRunner','KRunner']"
+  local launcher="['org.meufedora.launcher.desktop','_launch','Pesquisa meu-fedora','Pesquisa meu-fedora']"
+  local shortcut=268435488 entry='([268435488, 0, 0, 0],)'
+  local owners keys remaining result
+
+  owners="$(kglobal_call getGlobalShortcutsByKey "$shortcut")" || return 1
+  # Mais de um dono ou um componente desconhecido: mantém a escolha local.
+  [[ "$owners" != *"), ("* ]] || return 1
+  case "$owners" in
+    *"'_launch'"*"'org.meufedora.launcher.desktop'"*|*"'_launch'"*"'org.kde.krunner.desktop'"*|\
+      "(@a(ssssssaiai) [],)"|"([],)" ) ;;
+    *) return 1 ;;
+  esac
+
+  backup_file "${XDG_CONFIG_HOME:-$HOME/.config}/kglobalshortcutsrc" || return 1
+  kglobal_call doRegister "$launcher" >/dev/null || return 1
+
+  keys="$(kglobal_call shortcutKeys "$runner")" || return 1
+  keys="${keys#(}"
+  keys="${keys%,)}"
+  if [[ "$keys" == *"$entry"* ]]; then
+    remaining="${keys//"$entry, "/}"
+    remaining="${remaining//", $entry"/}"
+    remaining="${remaining//"$entry"/}"
+    kwin_set_shortcut "$runner" "$remaining" || return 1
+  fi
+
+  # SetPresent (2) ativa a ação na sessão. NoAutoloading (4) grava a tecla.
+  result="$(kglobal_call setShortcutKeys "$launcher" "[$entry]" 6)" || result=""
+  [[ "$result" == *"$entry"* ]] && return 0
+
+  if [[ "$keys" == *"$entry"* ]]; then
+    kwin_set_shortcut "$runner" "$keys" || warn "restaure o KRunner pelo backup de kglobalshortcutsrc."
+  fi
+  return 1
+}
+
+step_kde_launcher() {
+  [ "${XDG_SESSION_TYPE:-}" = wayland ] || return 0
+  if ! ask_yn "Usar o lançador meu-fedora no Meta+Espaço?" n; then return 0; fi
+  step "Lançador meu-fedora"
+
+  local here data desktop executable exec_value path
+  here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+  data="${XDG_DATA_HOME:-$HOME/.local/share}"
+  desktop="$data/applications/org.meufedora.launcher.desktop"
+  executable="$HOME/.local/bin/meu-fedora-launcher"
+  if ! have qml-qt6 || ! rpm_have plasma-milou || ! rpm_have layer-shell-qt || ! rpm_have plasma5support; then
+    as_root dnf install -y qt6-qtdeclarative-devel plasma-milou layer-shell-qt plasma5support ||
+      { warn "dependências do lançador indisponíveis."; return 0; }
+  fi
+  mkdir -p "$data/meu-fedora/launcher" "$(dirname "$desktop")" "$(dirname "$executable")" || return 0
+  for path in "$data/meu-fedora/launcher/Main.qml" "$data/meu-fedora/launcher/web-search" "$desktop" "$executable"; do
+    backup_file "$path" || { warn "falha no backup de $path."; return 0; }
+  done
+  install -m 0644 "$here/launcher/Main.qml" "$data/meu-fedora/launcher/Main.qml" &&
+    install -m 0755 "$here/launcher/web-search" "$data/meu-fedora/launcher/web-search" &&
+    install -m 0755 "$here/launcher/start" "$executable" ||
+    { warn "falha ao instalar o lançador."; return 0; }
+
+  exec_value="${executable//\\/\\\\\\\\}"
+  exec_value="${exec_value//\"/\\\"}"
+  exec_value="${exec_value//%/%%}"
+  cat > "$desktop" <<EOF || { warn "falha ao criar o atalho do lançador."; return 0; }
+[Desktop Entry]
+Type=Application
+Name=Pesquisa meu-fedora
+Exec="$exec_value"
+Icon=system-search
+OnlyShowIn=KDE;
+Comment=Pesquisa de aplicativos, arquivos e comandos
+StartupNotify=false
+EOF
+  if have kbuildsycoca6; then kbuildsycoca6 >/dev/null 2>&1 || true; fi
+
+  if have gdbus && [ -n "${DBUS_SESSION_BUS_ADDRESS:-}" ] && bind_launcher_shortcut; then
+    info "Meta+Espaço abre Pesquisa meu-fedora."
+  else
+    warn "lançador instalado. Atribua Meta+Espaço em Configurações do Sistema › Atalhos."
+  fi
 }
 
 # Executa um script JS no KWin da sessão atual (via D-Bus Scripting).
@@ -1427,6 +1545,7 @@ main() {
     step_kwin_vibe
     step_kwin_scripts
     step_kde_bar
+    step_kde_launcher
     if [ -n "$PANEL_HEIGHT" ]; then
       if apply_panel_height "$PANEL_HEIGHT"; then
         info "altura do painel: ${PANEL_HEIGHT}px."

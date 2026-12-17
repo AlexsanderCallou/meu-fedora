@@ -83,8 +83,12 @@ Perguntado na hora (não versionado): git `user.email` (no passo do terminal),
   circular dentro da nuvem ou nuvem cortada). Originais do FortiClient recebem
   backup com timestamp. O OneDrive incorpora os SVGs durante a compilação.
 - Papel de parede: **Ciclo do Dia** por padrão, com cores pelo horário local.
+  A coleção tem oito cenários ilustrados e a paisagem procedural. O cenário
+  é selecionado nas configurações do Plasma e o clima vem desligado.
   **Wallhaven** (`com.plasma.wallpaper.wallhaven`, busca por **texto**) e manter
   o papel de parede atual continuam disponíveis no instalador.
+- Lançador opcional no Wayland. **Meta+Espaço** abre a Pesquisa meu-fedora
+  com o mecanismo de busca do KRunner. Preserve os outros atalhos do KRunner.
 - Snapshots: **snapper** + **btrfs-assistant** (disco btrfs + LUKS); o script
   **configura as regras**, não instala do zero (já vêm no Fedora KDE).
 - Programas de terceiros habituais (repos próprios): **Google Chrome**,

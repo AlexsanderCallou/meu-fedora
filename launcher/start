@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+qml="${XDG_DATA_HOME:-$HOME/.local/share}/meu-fedora/launcher/Main.qml"
+lock="${XDG_RUNTIME_DIR:?Execute dentro da sessão gráfica}/meu-fedora-launcher.lock"
+unit=meu-fedora-launcher.service
+
+# Serializa os acionamentos, inclusive quando a tecla é pressionada rapidamente.
+exec 9>"$lock"
+flock 9
+if systemctl --user is-active --quiet "$unit"; then
+    exec systemctl --user stop "$unit"
+fi
+
+exec systemd-run --user --quiet --collect --unit="$unit" --service-type=exec \
+    --property=PartOf=graphical-session.target \
+    --setenv=QT_WAYLAND_SHELL_INTEGRATION=layer-shell \
+    qml-qt6 -a widget --transparent -f "$qml"
