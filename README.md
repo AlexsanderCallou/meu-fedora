@@ -5,11 +5,6 @@ barra deste projeto, instale o **Fedora KDE Plasma Desktop**. O script também
 executa as etapas gerais no Fedora com GNOME ou outro ambiente e **delega o terminal** ao
 [meu-terminal](https://github.com/AlexsanderCallou/Meu-Terminal).
 
-> ✅ **Testado numa instalação limpa** do Fedora 45 KDE (VM, 2026-12-18), de
-> ponta a ponta e rodando duas vezes seguidas. A máquina de referência usa o
-> Fedora 44. É feito para o gosto do autor: ele instala programas e altera
-> configurações do sistema. Leia antes de rodar.
-
 ## O que é
 
 Um orquestrador Bash (`meu-fedora.sh`) com recursos do tema incluídos no
@@ -37,6 +32,9 @@ git clone https://github.com/AlexsanderCallou/meu-fedora.git
 cd meu-fedora
 bash meu-fedora.sh
 ```
+
+Feito para o gosto do autor: instala programas e altera configurações do
+sistema. Leia antes de rodar.
 
 Execute como seu usuário, dentro da sessão gráfica. O script detecta o desktop
 pelas variáveis da sessão. Se elas estiverem ausentes, pergunta entre KDE
