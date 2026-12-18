@@ -4,8 +4,8 @@ Decidido com o dono em 2026-12-17.
 
 ## Escopo
 
-- Papéis de parede **estáticos**, sem efeitos animados. A única animação é a
-  fusão (crossfade) de 3 s quando a imagem escolhida muda.
+- Papéis de parede **estáticos**, sem efeitos animados. As únicas animações
+  são as transições entre imagens (ver "Transições").
 - Piloto no **Sertão Vivo** (2026-12-17); os outros sete cenários ganharam
   as 18 variações em 2026-12-18. A paisagem procedural segue só com cores.
 - Refúgio Hacker não tem janela na cena: horário e clima aparecem pela luz
@@ -39,6 +39,28 @@ polar (Open-Meteo sem nascer/pôr) usa 06:00 e 18:00.
 
 Se uma consulta ao Open-Meteo falhar, o plugin mantém o último nascer/pôr
 válido (mudam poucos minutos por semana) e volta o clima para `limpo`.
+
+## Transições (decidido com o dono em 2026-12-18)
+
+- **Horário:** mistura contínua numa janela de **60 min centrada em cada
+  virada**. Entre `início − 30` e `início + 30`, a imagem do horário anterior
+  e a do seguinte aparecem juntas; o peso do seguinte é
+  `t = s·s·(3 − 2s)`, com `s = (minuto − (início − 30)) / 60`. Fora das
+  janelas, só a imagem do horário atual. O peso é recalculado a cada 10 s.
+- Se o horário mais curto do dia tiver menos de 60 min, a janela encolhe para
+  a duração dele, para duas janelas nunca se sobreporem.
+- **Clima:** a nova combinação aparece por cima da atual num fade de
+  **20 s**, depois que as imagens novas carregam. A atual fica 100% visível
+  por baixo até o fim; nunca aparece fundo preto.
+- Trocar de cenário nas configurações usa fade de 1,5 s. A primeira imagem,
+  ao iniciar o Plasma, aparece direto, sem fade.
+- Limitação aceita: se o relógio pular para o meio de uma janela (por exemplo,
+  ao voltar da suspensão), a pintura do horário seguinte aparece de uma vez
+  com o peso daquele minuto, sem fade.
+- Se a variação e a `base.webp` falharem, o grupo conta como pronto e a troca
+  segue (não trava).
+- Protótipo aprovado: HTML com o Sertão Vivo, relógio acelerado e botões de
+  clima.
 
 ## Clima (código WMO de `current=weather_code`)
 

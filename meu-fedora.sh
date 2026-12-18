@@ -667,7 +667,7 @@ configure_plasma_wallpaper() {
     fi
   done
   if [ "$applied" = 1 ] && [ "$plugin" = "org.meufedora.ciclodia" ]; then
-    info "Após recarregar o Plasma, escolha um cenário em 'Configurar área de trabalho e papel de parede'."
+    info "Após recarregar o Plasma, o cenário inicial é o Sertão Vivo; para trocar, use 'Configurar área de trabalho e papel de parede'."
     info "Para seguir o clima e o sol da sua cidade, marque 'Usar o clima e o sol da cidade' e confirme ou busque a cidade."
   fi
 }

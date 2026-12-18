@@ -164,7 +164,8 @@ use `journalctl --user -u meu-fedora-launcher.service -b`.
 
 Cada cenário tem uma pintura para cada horário (aurora, manhã, meio-dia,
 tarde, crepúsculo e noite) e clima (limpo, nublado e chuvoso). O plugin
-troca a pintura sozinho e funciona offline, com céu limpo e sol das 06:00
+troca a pintura sozinho, misturando as pinturas vizinhas aos poucos perto de
+cada virada de horário, e funciona offline, com céu limpo e sol das 06:00
 às 18:00. São oito cenários ilustrados com 18 pinturas cada; o **Sertão
 Vivo** é o cenário inicial.
 

@@ -32,8 +32,9 @@ Cada um dos oito cenários tem uma pintura para cada combinação de horário e 
 aurora, manhã, meio-dia, tarde, crepúsculo e noite, com céu limpo, nublado
 ou chuvoso. São 18 imagens por cenário com a mesma composição, em
 `images/<cenário>/<horario>-<clima>.webp`. O plugin confere o relógio a
-cada 30 segundos e funde a imagem nova sobre a anterior em 3 segundos
-quando o horário ou o clima mudam. As regras estão em
+cada 10 segundos. Perto de cada virada de horário, a pintura anterior e a
+seguinte se misturam aos poucos numa janela de 60 minutos. Quando o clima
+muda, a pintura do clima novo aparece por cima da atual em 20 segundos. As regras estão em
 [`ai/specifications/2026-12-17-ciclo-do-dia-v1.md`](../ai/specifications/2026-12-17-ciclo-do-dia-v1.md).
 
 Nos três Refúgios, que são interiores, o horário e o clima aparecem pela

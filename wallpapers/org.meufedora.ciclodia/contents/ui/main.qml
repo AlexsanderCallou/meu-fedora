@@ -11,17 +11,13 @@ WallpaperItem {
     readonly property string sceneId: Scenes.entries[Scenes.indexOf(scene)].id
     // Cenário com uma imagem por horário × clima (sem véu de cor).
     readonly property bool cycleScene: Scenes.entries[Scenes.indexOf(scene)].cycle === true
-    readonly property string phase: Cycle.phaseAt(minuteOfDay, weather.sunrise, weather.sunset)
     readonly property string climate: Cycle.climateFor(weather.weatherCode)
-    readonly property string cycleSource: cycleScene
-        ? "../images/" + sceneId + "/" + Cycle.imageName(phase, climate) : ""
-    readonly property bool artReady: cycleScene
-        ? layerA.status === Image.Ready || layerB.status === Image.Ready
-        : art.status === Image.Ready
-    // Duas camadas para a fusão: a nova imagem carrega escondida e aparece por cima.
+    // Mistura do horário anterior com o seguinte perto de cada virada (janela de 60 min).
+    readonly property var blend: Cycle.blendAt(minuteOfDay, weather.sunrise, weather.sunset)
+    // Cenário + clima: quando muda, a nova combinação aparece por cima num fade.
+    readonly property string cycleKey: cycleScene ? sceneId + "/" + climate : ""
+    readonly property bool artReady: cycleScene ? groupA.ready || groupB.ready : art.status === Image.Ready
     property bool showA: true
-    property string sourceA: ""
-    property string sourceB: ""
 
     // Horário em minutos, cores de céu/horizonte/silhueta e intensidade da luz.
     readonly property var phases: [
@@ -34,12 +30,12 @@ WallpaperItem {
         [1380, "#34132f", "#853940", "#271526", 0.66],
         [1440, "#34132f", "#853940", "#271526", 0.66]
     ]
-    property int minuteOfDay: localMinute()
+    property real minuteOfDay: localMinute()
     readonly property var scenePalette: paletteAt(minuteOfDay)
 
     function localMinute() {
         const now = new Date()
-        return now.getHours() * 60 + now.getMinutes()
+        return now.getHours() * 60 + now.getMinutes() + now.getSeconds() / 60
     }
 
     function mix(from, to, t) {
@@ -62,32 +58,86 @@ WallpaperItem {
                 mix(from[3], to[3], blend), from[4] + (to[4] - from[4]) * blend]
     }
 
-    onCycleSourceChanged: showCycle(cycleSource)
-    Component.onCompleted: showCycle(cycleSource)
+    onCycleKeyChanged: syncCycle()
+    Component.onCompleted: syncCycle()
 
-    function showCycle(source) {
-        if (source === "" || source === (showA ? sourceA : sourceB))
+    // Uma troca por vez: durante o fade, o grupo de baixo segue 100% visível.
+    // O grupo escondido carrega a combinação nova e vira o de cima quando as
+    // duas imagens dele estão prontas.
+    function syncCycle() {
+        if (cycleFade.running)
             return
-        if (showA)
-            sourceB = source
-        else
-            sourceA = source
+        const shown = showA ? groupA : groupB
+        const hidden = showA ? groupB : groupA
+        hidden.key = cycleKey === shown.key ? "" : cycleKey
+        flipWhenReady()
     }
 
-    function layerStatus(isA, status) {
-        if (status === Image.Ready && isA !== showA && (isA ? sourceA : sourceB) !== "")
-            showA = isA
-        else if (status === Image.Error) {
-            const base = "../images/" + sceneId + "/base.webp"
-            if (isA && sourceA !== base)
-                sourceA = base
-            else if (!isA && sourceB !== base)
-                sourceB = base
+    function flipWhenReady() {
+        const shown = showA ? groupA : groupB
+        const hidden = showA ? groupB : groupA
+        if (cycleFade.running || hidden.key === "" || hidden.key !== cycleKey || !hidden.ready)
+            return
+        showA = !showA
+        // Primeira imagem: não há nada embaixo para o fade partir, então aparece direto.
+        if (shown.key === "") {
+            hidden.opacity = 1
+            syncCycle()
+            return
+        }
+        // Mesmo cenário: troca de clima (20 s). Outro cenário: 1,5 s.
+        const sameScene = shown.key.split("/")[0] === hidden.key.split("/")[0]
+        cycleFade.duration = sameScene ? 20000 : 1500
+        cycleFade.target = hidden
+        cycleFade.start()
+    }
+
+    NumberAnimation {
+        id: cycleFade
+        property: "opacity"
+        from: 0
+        to: 1
+        onFinished: root.syncCycle()
+    }
+
+    component CycleImage: Image {
+        property string wanted: ""
+        property string failedFor: ""
+        property string base: ""
+        // Pronta, ou sem mais o que tentar (nem a variação nem a base.webp abriram).
+        readonly property bool settled: status === Image.Ready || (status === Image.Error && source === base)
+        anchors.fill: parent
+        source: wanted !== "" && failedFor === wanted ? base : wanted
+        fillMode: Image.PreserveAspectCrop
+        asynchronous: true
+        onStatusChanged: if (status === Image.Error && source !== base) failedFor = wanted
+    }
+
+    // Grupo = cenário + clima. Embaixo o horário anterior, em cima o seguinte com peso t.
+    component CycleGroup: Item {
+        property string key: ""
+        property var blend: ({ from: "", to: "", t: 1 })
+        readonly property string folder: key === "" ? "" : "../images/" + key.split("/")[0] + "/"
+        readonly property string climate: key.split("/")[1] ?? ""
+        readonly property bool ready: key !== "" && lower.settled && upper.settled
+        anchors.fill: parent
+        visible: key !== ""
+
+        CycleImage {
+            id: lower
+            base: parent.folder + "base.webp"
+            wanted: parent.folder === "" ? "" : parent.folder + Cycle.imageName(parent.blend.from, parent.climate)
+        }
+        CycleImage {
+            id: upper
+            base: parent.folder + "base.webp"
+            wanted: parent.folder === "" ? "" : parent.folder + Cycle.imageName(parent.blend.to, parent.climate)
+            opacity: parent.blend.t
         }
     }
 
     Timer {
-        interval: 30000
+        interval: 10000
         running: true
         repeat: true
         onTriggered: root.minuteOfDay = root.localMinute()
@@ -172,28 +222,20 @@ WallpaperItem {
         }
     }
 
-    Image {
-        id: layerA
-        anchors.fill: parent
-        visible: root.cycleScene
-        source: root.sourceA
-        fillMode: Image.PreserveAspectCrop
-        asynchronous: true
-        opacity: root.showA ? 1 : 0
-        Behavior on opacity { NumberAnimation { duration: 3000 } }
-        onStatusChanged: root.layerStatus(true, status)
+    CycleGroup {
+        id: groupA
+        z: root.showA ? 1 : 0
+        visible: root.cycleScene && key !== ""
+        blend: root.blend
+        onReadyChanged: root.flipWhenReady()
     }
 
-    Image {
-        id: layerB
-        anchors.fill: parent
-        visible: root.cycleScene
-        source: root.sourceB
-        fillMode: Image.PreserveAspectCrop
-        asynchronous: true
-        opacity: root.showA ? 0 : 1
-        Behavior on opacity { NumberAnimation { duration: 3000 } }
-        onStatusChanged: root.layerStatus(false, status)
+    CycleGroup {
+        id: groupB
+        z: root.showA ? 0 : 1
+        visible: root.cycleScene && key !== ""
+        blend: root.blend
+        onReadyChanged: root.flipWhenReady()
     }
 
     Rectangle {

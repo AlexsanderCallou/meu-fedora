@@ -84,7 +84,8 @@ Perguntado na hora (não versionado): git `user.email` (no passo do terminal),
   backup com timestamp. O OneDrive incorpora os SVGs durante a compilação.
 - Papel de parede: **Ciclo do Dia** por padrão. O cenário troca de **pintura**
   por horário (aurora, manhã, meio-dia, tarde, crepúsculo, noite) × clima
-  (limpo, nublado, chuvoso), sem efeitos animados. Os oito cenários têm as
+  (limpo, nublado, chuvoso), sem efeitos animados. As pinturas vizinhas se
+  misturam em 60 min na virada do horário; o clima troca num fade de 20 s. Os oito cenários têm as
   18 versões; o **Sertão Vivo** é o inicial. Só a paisagem procedural usa cores.
   A coleção tem oito cenários ilustrados e a paisagem procedural. O cenário
   é selecionado nas configurações do Plasma e o clima vem desligado.
