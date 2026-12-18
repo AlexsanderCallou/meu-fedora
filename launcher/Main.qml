@@ -88,9 +88,22 @@ Window {
         }
     }
 
+    // A abertura do app é assíncrona (KIO pede ao systemd uma unidade nova).
+    // Encerrar o processo logo depois de run() pode cancelar o pedido; por isso
+    // o conteúdo some na hora e o processo só termina depois. A janela não é
+    // escondida: esconder a última janela encerra o Qt imediatamente.
+    Timer {
+        id: quitAfterLaunch
+        interval: 1000
+        onTriggered: Qt.quit()
+    }
+
     function launchResult(index) {
-        if (results.run(results.index(index, 0)))
-            Qt.quit()
+        if (quitAfterLaunch.running || !results.run(results.index(index, 0)))
+            return
+        launcher.contentItem.visible = false
+        LayerShell.Window.keyboardInteractivity = LayerShell.Window.KeyboardInteractivityNone
+        quitAfterLaunch.start()
     }
 
     Item {
