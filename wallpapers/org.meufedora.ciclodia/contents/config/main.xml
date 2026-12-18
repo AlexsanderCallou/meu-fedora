@@ -3,7 +3,7 @@
   <kcfgfile name=""/>
   <group name="General">
     <entry name="Scene" type="String">
-      <default>procedural</default>
+      <default>sertao-vivo</default>
     </entry>
     <entry name="WeatherEnabled" type="Bool">
       <default>false</default>

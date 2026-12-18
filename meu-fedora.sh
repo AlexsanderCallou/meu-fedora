@@ -592,7 +592,7 @@ configure_plasma_wallpaper() {
   local data_home="${XDG_DATA_HOME:-$HOME/.local/share}"
   cfg="${XDG_CONFIG_HOME:-$HOME/.config}/plasma-org.kde.plasma.desktop-appletsrc"
   modo="$(ask_choice "Qual papel de parede usar?" \
-    "Ciclo do Dia (cenários com iluminação pelo horário)" "Wallhaven (busca por texto)" "Manter o atual")"
+    "Ciclo do Dia (pinturas que mudam com o horário e o clima)" "Wallhaven (busca por texto)" "Manter o atual")"
   case "$modo" in
     "Manter o atual") return 0 ;;
     Wallhaven*)
@@ -668,7 +668,7 @@ configure_plasma_wallpaper() {
   done
   if [ "$applied" = 1 ] && [ "$plugin" = "org.meufedora.ciclodia" ]; then
     info "Após recarregar o Plasma, escolha um cenário em 'Configurar área de trabalho e papel de parede'."
-    info "Para usar o clima, marque 'Ajustar a iluminação com o clima local' e confirme ou busque a cidade."
+    info "Para seguir o clima e o sol da sua cidade, marque 'Usar o clima e o sol da cidade' e confirme ou busque a cidade."
   fi
 }
 

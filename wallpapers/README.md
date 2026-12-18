@@ -40,7 +40,7 @@ Os outros sete cenários ainda têm uma arte só. Neles, o plugin aplica um
 véu de cor pelo horário e um tom cinza pela cobertura de nuvens. O véu
 escurece e tinge a arte, mas não muda a luz pintada nela.
 
-**Ajustar a iluminação com o clima local** vem desligado. Desligado, o
+**Usar o clima e o sol da cidade** vem desligado. Desligado, o
 clima fica como céu limpo e o dia segue horários fixos: nascer às 06:00 e
 pôr do sol às 18:00. Ligado, o Open-Meteo informa o tempo atual e o nascer
 e o pôr do sol de hoje na sua cidade. Busque pelo nome da cidade e

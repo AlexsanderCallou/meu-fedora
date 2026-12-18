@@ -106,7 +106,7 @@ Kirigami.FormLayout {
 
     Controls.CheckBox {
         id: weather
-        text: "Ajustar a iluminação com o clima local"
+        text: "Usar o clima e o sol da cidade"
     }
 
     RowLayout {

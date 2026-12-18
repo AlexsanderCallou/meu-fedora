@@ -162,8 +162,11 @@ use `journalctl --user -u meu-fedora-launcher.service -b`.
 
 ## Papéis de parede — Ciclo do Dia
 
-Oito cenários ilustrados e uma paisagem procedural mudam de iluminação ao
-longo do dia. O ciclo usa o horário local e funciona offline.
+Cada cenário tem uma pintura para cada horário (aurora, manhã, meio-dia,
+tarde, crepúsculo e noite) e clima (limpo, nublado e chuvoso). O plugin
+troca a pintura sozinho e funciona offline, com céu limpo e sol das 06:00
+às 18:00. Hoje o **Sertão Vivo**, cenário inicial, tem as 18 pinturas; os
+outros ainda usam uma arte só com véu de cor.
 
 ![Prévia da coleção Ciclo do Dia com Sertão Vivo, Sertão, Sertão Cartoon, Horizonte, Horizonte Nord, Refúgio Penthouse, Refúgio Hacker e Refúgio Pixel](wallpapers/colecao.webp)
 
@@ -173,8 +176,8 @@ longo do dia. O ciclo usa o horário local e funciona offline.
 2. Clique com o botão direito na área de trabalho e abra **Configurar área de
    trabalho e papel de parede**. Em **Ciclo do Dia**, escolha um **Cenário** e
    clique em **Aplicar**.
-3. Para usar a cobertura de nuvens na iluminação, marque **Ajustar a iluminação
-   com o clima local**. Se o instalador já tiver encontrado a cidade do relógio,
+3. Para seguir o tempo e o nascer e pôr do sol da sua cidade, marque **Usar o
+   clima e o sol da cidade**. Se o instalador já tiver encontrado a cidade do relógio,
    ela aparecerá no campo **Localidade**. Para trocar ou definir a cidade, digite
    um nome como **Recife - PE - Brasil**, clique em **Buscar**, selecione o
    resultado e clique em **Aplicar**.
