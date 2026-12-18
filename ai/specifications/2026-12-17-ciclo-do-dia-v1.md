@@ -6,8 +6,10 @@ Decidido com o dono em 2026-12-17.
 
 - Papéis de parede **estáticos**, sem efeitos animados. A única animação é a
   fusão (crossfade) de 3 s quando a imagem escolhida muda.
-- Piloto: só o cenário **Sertão Vivo**. Os outros sete seguem com a arte
-  única + véu de cor até ganharem suas variações.
+- Piloto no **Sertão Vivo** (2026-12-17); os outros sete cenários ganharam
+  as 18 variações em 2026-12-18. A paisagem procedural segue só com cores.
+- Refúgio Hacker não tem janela na cena: horário e clima aparecem pela luz
+  de uma janela fora do quadro (decisão do dono).
 
 ## Matriz
 

@@ -28,17 +28,19 @@ O [painel de referência original](referencias/colecao-aprovada.webp) e o
 
 ## Horário e clima
 
-O **Sertão Vivo** tem uma pintura para cada combinação de horário e clima:
+Cada um dos oito cenários tem uma pintura para cada combinação de horário e clima:
 aurora, manhã, meio-dia, tarde, crepúsculo e noite, com céu limpo, nublado
-ou chuvoso. São 18 imagens com a mesma composição, em
-`images/sertao-vivo/<horario>-<clima>.webp`. O plugin confere o relógio a
+ou chuvoso. São 18 imagens por cenário com a mesma composição, em
+`images/<cenário>/<horario>-<clima>.webp`. O plugin confere o relógio a
 cada 30 segundos e funde a imagem nova sobre a anterior em 3 segundos
 quando o horário ou o clima mudam. As regras estão em
 [`ai/specifications/2026-12-17-ciclo-do-dia-v1.md`](../ai/specifications/2026-12-17-ciclo-do-dia-v1.md).
 
-Os outros sete cenários ainda têm uma arte só. Neles, o plugin aplica um
-véu de cor pelo horário e um tom cinza pela cobertura de nuvens. O véu
-escurece e tinge a arte, mas não muda a luz pintada nela.
+Nos três Refúgios, que são interiores, o horário e o clima aparecem pela
+janela e pela luz do ambiente. O Refúgio Hacker não tem janela na cena: o
+horário aparece pela luz que entra de fora do quadro, e o clima nublado ou
+chuvoso fica mais sutil. A paisagem procedural não tem pinturas; nela, o
+plugin varia as cores pelo horário e escurece com a cobertura de nuvens.
 
 **Usar o clima e o sol da cidade** vem desligado. Desligado, o
 clima fica como céu limpo e o dia segue horários fixos: nascer às 06:00 e

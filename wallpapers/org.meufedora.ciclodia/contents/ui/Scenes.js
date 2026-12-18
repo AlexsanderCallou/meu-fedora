@@ -3,13 +3,13 @@
 var entries = [
     { id: "procedural", name: "Paisagem procedural" },
     { id: "sertao-vivo", name: "Sertão Vivo", cycle: true },
-    { id: "sertao", name: "Sertão" },
-    { id: "sertao-cartoon", name: "Sertão Cartoon" },
-    { id: "horizonte", name: "Horizonte" },
-    { id: "horizonte-nord", name: "Horizonte Nord" },
-    { id: "refugio-penthouse", name: "Refúgio Penthouse" },
-    { id: "refugio-hacker", name: "Refúgio Hacker" },
-    { id: "refugio-pixel", name: "Refúgio Pixel" }
+    { id: "sertao", name: "Sertão", cycle: true },
+    { id: "sertao-cartoon", name: "Sertão Cartoon", cycle: true },
+    { id: "horizonte", name: "Horizonte", cycle: true },
+    { id: "horizonte-nord", name: "Horizonte Nord", cycle: true },
+    { id: "refugio-penthouse", name: "Refúgio Penthouse", cycle: true },
+    { id: "refugio-hacker", name: "Refúgio Hacker", cycle: true },
+    { id: "refugio-pixel", name: "Refúgio Pixel", cycle: true }
 ]
 
 function indexOf(id) {
