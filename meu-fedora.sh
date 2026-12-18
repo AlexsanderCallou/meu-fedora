@@ -117,6 +117,7 @@ ask_text() {
 APPLY_PLASMA_THEME=0
 REPORT_PLASMA=0   # 1 se mexemos no tema/wallpaper (precisa reiniciar o plasmashell)
 REPORT_DOCKER=0   # 1 se adicionamos ao grupo docker (precisa relogar)
+REPORT_UPGRADE=0  # 1 se o sistema foi atualizado (precisa reiniciar o computador)
 TILE_GAP=8             # gap do tiling (px); definido no step_kwin_vibe
 PANEL_HEIGHT=""        # preserva a altura se o usuário pular o ajuste
 
@@ -148,6 +149,60 @@ detect_system() {
   esac
 }
 
+# Depois do 'dnf upgrade', o plasmashell em execução ainda é o antigo, mas os
+# widgets em disco já são os novos: montar o painel nele perde widgets (mídia,
+# espaçadores, bluetooth — visto no Fedora 45). Reinicia para as versões
+# baterem e espera a API de script voltar.
+restart_plasmashell_after_upgrade() {
+  [ "$APPLY_PLASMA_THEME" = 1 ] || return 0
+  restart_plasmashell "para usar a versão atualizada do Plasma"
+}
+
+# apply_panel_order <id do painel> <ids separados por ;> — grava a ordem dos
+# widgets com o plasmashell parado (rodando, ele salva a ordem em memória ao
+# fechar e desfaz a nossa) e o inicia de novo.
+apply_panel_order() {
+  local cfg="${XDG_CONFIG_HOME:-$HOME/.config}/plasma-org.kde.plasma.desktop-appletsrc"
+  have kwriteconfig6 || return 1
+  info "reiniciando o plasmashell para carregar a barra na ordem certa"
+  if systemctl --user stop plasma-plasmashell.service 2>/dev/null; then
+    kwriteconfig6 --file "$cfg" --group Containments --group "$1" --group General \
+      --key AppletOrder -- "$2" || warn "falha ao gravar a ordem da barra."
+    systemctl --user start plasma-plasmashell.service 2>/dev/null || true
+  else
+    { kquitapp6 plasmashell || true; } >/dev/null 2>&1
+    sleep 2
+    kwriteconfig6 --file "$cfg" --group Containments --group "$1" --group General \
+      --key AppletOrder -- "$2" || warn "falha ao gravar a ordem da barra."
+    (setsid kstart plasmashell >/dev/null 2>&1 &)
+  fi
+  local i
+  for i in $(seq 1 30); do
+    plasma_eval 'print("ok")' | grep -q ok && return 0
+    sleep 1
+  done
+  warn "o plasmashell não respondeu após reiniciar; confira o painel e, se preciso, relogue."
+  return 1
+}
+
+# restart_plasmashell <motivo> — reinicia o plasmashell da sessão e espera a
+# API de script voltar. Sem plasmashell rodando, não faz nada.
+restart_plasmashell() {
+  pgrep -u "$(id -u)" -x plasmashell >/dev/null 2>&1 || return 0
+  info "reiniciando o plasmashell $1"
+  if ! systemctl --user restart plasma-plasmashell.service 2>/dev/null; then
+    { kquitapp6 plasmashell || true; } >/dev/null 2>&1
+    (setsid kstart plasmashell >/dev/null 2>&1 &)
+  fi
+  local i
+  for i in $(seq 1 30); do
+    plasma_eval 'print("ok")' | grep -q ok && return 0
+    sleep 1
+  done
+  warn "o plasmashell não respondeu após reiniciar; confira o painel e, se preciso, relogue."
+  return 1
+}
+
 preflight() {
   step "Pré-requisitos"
   if [ "$(id -u)" -ne 0 ] && ! have sudo; then
@@ -162,6 +217,23 @@ preflight() {
     as_root dnf install -y $missing || warn "falha ao instalar:$missing"
   else
     info "pré-requisitos presentes: git, curl, flatpak"
+  fi
+  # Máquina recém-instalada: atualizar antes de instalar qualquer coisa. Sem
+  # isso, um 'dnf install' pode puxar só parte do Qt/KDE para a versão nova e
+  # o plasmashell deixa de abrir (visto no Fedora 45 com o Farol).
+  local rc=0
+  as_root dnf check-upgrade -q --refresh >/dev/null 2>&1 || rc=$?
+  if [ "$rc" = 100 ]; then
+    if ask_yn "Há atualizações do sistema. Atualizar antes de instalar (recomendado)?" s; then
+      if as_root dnf upgrade -y; then
+        REPORT_UPGRADE=1
+        restart_plasmashell_after_upgrade || true
+      else
+        warn "falha ao atualizar o sistema; instalar programas pode deixar o Plasma inconsistente."
+      fi
+    else
+      warn "sistema desatualizado: instalar programas pode atualizar só parte do KDE."
+    fi
   fi
 }
 
@@ -275,7 +347,14 @@ baseurl=https://download.docker.com/linux/fedora/$releasever/$basearch/stable
 enabled=1
 gpgcheck=1
 gpgkey=https://download.docker.com/linux/fedora/gpg'
-      as_root dnf install -y docker-ce docker-ce-cli containerd.io \
+      # O meu-terminal (1ª etapa) pode ter trazido o Docker do Fedora
+      # (moby-engine/docker-cli), que conflita com o Docker CE: troca por ele.
+      local docker_swap=()
+      if rpm_have moby-engine || rpm_have docker-cli; then
+        info "trocando o Docker do Fedora (moby-engine) pelo Docker CE"
+        docker_swap=(--allowerasing)
+      fi
+      as_root dnf install -y "${docker_swap[@]}" docker-ce docker-ce-cli containerd.io \
         docker-buildx-plugin docker-compose-plugin \
         || warn "falha ao instalar o Docker"
       as_root systemctl enable --now docker || warn "falha ao habilitar o serviço docker"
@@ -327,7 +406,8 @@ gpgkey=https://keys.anydesk.com/repos/RPM-GPG-KEY'
     else
       local fc_ver fc_url
       fc_ver="${FORTICLIENT_VER:-7.4}"
-      fc_url="https://repo.fortinet.com/repo/forticlient/${fc_ver}/fedora/os/x86_64/fortinet.repo"
+      # O caminho "fedora/" saiu do ar; o oficial para Fedora/RHEL é o centos/8.
+      fc_url="https://repo.fortinet.com/repo/forticlient/${fc_ver}/centos/8/os/x86_64/fortinet.repo"
       if as_root dnf config-manager addrepo --overwrite --from-repofile="$fc_url" 2>/dev/null \
          || as_root dnf config-manager --add-repo "$fc_url" 2>/dev/null; then
         if ! as_root dnf install -y forticlient; then
@@ -735,8 +815,15 @@ step_kde_launcher() {
   data="${XDG_DATA_HOME:-$HOME/.local/share}"
   desktop="$data/applications/org.meufedora.launcher.desktop"
   executable="$HOME/.local/bin/meu-fedora-launcher"
-  if ! have qml-qt6 || ! rpm_have plasma-milou || ! rpm_have layer-shell-qt || ! rpm_have plasma5support; then
-    as_root dnf install -y qt6-qtdeclarative-devel plasma-milou layer-shell-qt plasma5support ||
+  # Só o que falta: pedir ao dnf um pacote já instalado pode puxar a variante
+  # i686 dele (visto no Fedora 45) e quebrar a transação.
+  local launcher_deps=()
+  have qml-qt6 || launcher_deps+=(qt6-qtdeclarative-devel)
+  for path in plasma-milou layer-shell-qt plasma5support; do
+    rpm_have "$path" || launcher_deps+=("$path")
+  done
+  if [ "${#launcher_deps[@]}" -gt 0 ]; then
+    as_root dnf install -y "${launcher_deps[@]}" ||
       { warn "dependências do Farol indisponíveis."; return 0; }
   fi
   mkdir -p "$data/meu-fedora/launcher" "$(dirname "$desktop")" "$(dirname "$executable")" || return 0
@@ -1356,24 +1443,32 @@ p.location = "top";
 
     // Ordem: áreas (números) · mídia · espaço · barra(clock) · espaço · teclado ·
     // bluetooth · rede · barra(stats) · volume · bateria · bandeja · kickoff.
-    addBar("workspaces");
-    p.addWidget("org.kde.plasma.mediacontroller");
-    p.addWidget("org.kde.plasma.panelspacer");
-    addBar("clock");
-    p.addWidget("org.kde.plasma.panelspacer");
-    p.addWidget("org.kde.plasma.keyboardlayout");
-    p.addWidget("org.kde.plasma.bluetooth");
-    p.addWidget("org.kde.plasma.networkmanagement");
-    addBar("stats");
-    p.addWidget("org.kde.plasma.volume");
-    var bt = p.addWidget("org.kde.plasma.battery");
+    var order = [];
+    function add(w) { order.push(w.id); return w; }
+    add(addBar("workspaces"));
+    add(p.addWidget("org.kde.plasma.mediacontroller"));
+    add(p.addWidget("org.kde.plasma.panelspacer"));
+    add(addBar("clock"));
+    add(p.addWidget("org.kde.plasma.panelspacer"));
+    add(p.addWidget("org.kde.plasma.keyboardlayout"));
+    add(p.addWidget("org.kde.plasma.bluetooth"));
+    add(p.addWidget("org.kde.plasma.networkmanagement"));
+    add(addBar("stats"));
+    add(p.addWidget("org.kde.plasma.volume"));
+    var bt = add(p.addWidget("org.kde.plasma.battery"));
     bt.currentConfigGroup = ["General"];
     bt.writeConfig("showPercentage", false);
     var newTray = !st;
     if (newTray) st = p.addWidget("org.kde.plasma.systemtray");
     if (!kickoff) kickoff = p.addWidget("org.kde.plasma.kickoff");
-    st.index = p.widgets().length - 1;
-    kickoff.index = p.widgets().length - 1;
+    add(st);
+    add(kickoff);
+    // A bandeja e o Kickoff preservados ficam na posição antiga (no painel
+    // padrão do Fedora, a bandeja é o 1º item) e o 'index' do script não os
+    // leva ao fim de forma confiável no Plasma 6. A ordem final volta para o
+    // bash, que a grava no AppletOrder com o plasmashell parado (visto no
+    // Fedora 45: o plasmashell salva a ordem em memória ao fechar).
+    print("order " + order.join(";"));
 
     // Bandeja: os itens que viraram widgets do painel (rede, volume, bluetooth,
     // bateria, teclado, mídia) saem do extraItems, mas ficam em knownItems para o
@@ -1415,7 +1510,11 @@ EOF
         kwriteconfig6 --file plasmashellrc --group PlasmaViews --group "Panel $pid" --key panelOpacity 1 || true
       fi
       REPORT_PLASMA=1
-      warn "reinicie o plasmashell para aplicar tudo: 'kquitapp6 plasmashell; kstart plasmashell'"
+      local order
+      order="$(printf '%s' "$out" | sed -n 's/.*order \([0-9;]*\).*/\1/p')"
+      if [ -n "$pid" ] && [ -n "$order" ]; then
+        apply_panel_order "$pid" "$order" || true
+      fi
     else
       warn "não consegui montar a barra (plasmashell fora da sessão?); rode dentro do Plasma."
     fi
@@ -1510,7 +1609,9 @@ print_report() {
   info "meu-fedora terminou. Resumo dos próximos passos:"
   printf '\n'
   printf "  %s Próximos passos\n" "•"
-  if [ "$REPORT_PLASMA" = "1" ]; then
+  if [ "$REPORT_UPGRADE" = "1" ]; then
+    printf "    - O sistema foi atualizado: reinicie o computador (aplica também tema e papel de parede).\n"
+  elif [ "$REPORT_PLASMA" = "1" ]; then
     printf "    - Tema/papel de parede: reinicie o plasmashell para ver:\n"
     printf "        kquitapp6 plasmashell; kstart plasmashell\n"
   fi

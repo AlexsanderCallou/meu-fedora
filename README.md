@@ -5,9 +5,10 @@ barra deste projeto, instale o **Fedora KDE Plasma Desktop**. O script também
 executa as etapas gerais no Fedora com GNOME ou outro ambiente e **delega o terminal** ao
 [meu-terminal](https://github.com/AlexsanderCallou/Meu-Terminal).
 
-> ⚠️ **Experimental.** Script novo, ainda **não testado numa instalação limpa**
-> de ponta a ponta — valide numa VM/máquina de descarte antes de confiar nele.
-> Ele instala programas e altera configurações do sistema. Leia antes de rodar.
+> ✅ **Testado numa instalação limpa** do Fedora 45 KDE (VM, 2026-12-18), de
+> ponta a ponta e rodando duas vezes seguidas. A máquina de referência usa o
+> Fedora 44. É feito para o gosto do autor: ele instala programas e altera
+> configurações do sistema. Leia antes de rodar.
 
 ## O que é
 
@@ -31,6 +32,7 @@ Ele **não** reconfigura o terminal: clona e roda o `meu-terminal` para isso.
 ## Uso
 
 ```bash
+sudo dnf install -y git   # o Fedora KDE não traz o git de fábrica
 git clone https://github.com/AlexsanderCallou/meu-fedora.git
 cd meu-fedora
 bash meu-fedora.sh
@@ -48,10 +50,13 @@ outros ambientes ele informa que o tema requer Plasma e segue a instalação.
 
 ## O que ele faz (etapas)
 
-1. **Pré-requisitos** — verifica o Fedora, identifica o ambiente gráfico e
-   avisa sobre os drivers.
+1. **Pré-requisitos** — verifica o Fedora, identifica o ambiente gráfico,
+   avisa sobre os drivers e oferece atualizar o sistema antes de instalar
+   (recomendado: num Fedora recém-instalado, instalar sem atualizar pode
+   deixar o KDE com bibliotecas de versões diferentes).
 2. **Terminal** — clona e roda o `meu-terminal` (`script-linux.sh`).
-3. **Programas (dnf)** — Chrome, VS Code, Docker CE, cloudflared, AnyDesk,
+3. **Programas (dnf)** — Chrome, VS Code, Docker CE (substitui o Docker do
+   Fedora, se o meu-terminal o tiver instalado), cloudflared, AnyDesk,
    FortiClient (cada um opcional, via repo oficial). Com o tema aceito, o
    FortiClient recebe escudos de linha na bandeja. O estado VPN conectada tem
    um cadeado dentro do escudo. A instalação salva os ICOs originais com

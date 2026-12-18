@@ -95,7 +95,8 @@ Perguntado na hora (não versionado): git `user.email` (no passo do terminal),
   Farol, que usa o mecanismo de busca do KRunner. Preserve os outros atalhos
   do KRunner.
 - Snapshots: **snapper** + **btrfs-assistant** (disco btrfs + LUKS); o script
-  **configura as regras**, não instala do zero (já vêm no Fedora KDE).
+  **configura as regras**. No Fedora 45 KDE limpo o snapper não vem de
+  fábrica: o script oferece instalar (validado em VM em 2026-12-18).
 - Programas de terceiros habituais (repos próprios): **Google Chrome**,
   **VS Code**, **Docker CE**, **AnyDesk**, **cloudflared**, **FortiClient**.
   (NVIDIA = driver → pré-requisito manual; Steam não instalado → fora.)
@@ -118,6 +119,20 @@ Perguntado na hora (não versionado): git `user.email` (no passo do terminal),
 bash -n meu-fedora.sh              # sintaxe
 node --test 'tests/**/*.test.mjs'  # lógica pura (papel de parede etc.)
 ```
+
+Mudança que afete instalação nova: validar numa VM com Fedora KDE limpo
+(quickemu, snapshot "limpo" antes de rodar), com os padrões e com os
+opcionais aceitos, reiniciar e rodar de novo para conferir que nada muda.
+Lições da validação de 2026-12-18 (Fedora 45):
+
+- Atualizar o sistema antes de instalar; senão um `dnf install` puxa só parte
+  do Qt/KDE e o plasmashell deixa de abrir.
+- Depois do upgrade, reiniciar o plasmashell antes de montar o painel.
+- A ordem do painel vai no `AppletOrder` com o plasmashell parado; o `index`
+  da API de script não é confiável e o plasmashell salva a ordem em memória
+  ao fechar.
+- Instalar só as dependências que faltam (pedir um pacote já instalado pode
+  puxar a variante i686).
 
 ## Eukosmia
 
