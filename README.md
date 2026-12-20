@@ -73,8 +73,7 @@ outros ambientes ele informa que o tema requer Plasma e segue a instalação.
    o seletor de janelas (opt-in).
 8. **KWin/Plasma — visual** (só KDE, após aceitar o tema): instala os três **esquemas de cores**
    (Catppuccin Mocha, Tokyo Night e Nord) por padrão e pergunta qual ativar.
-   Se escolher instalar só um, ele é ativado na hora. Inclui a opção de janelas
-   **sem barra de título** (default: não — some o botão de fechar), **gaps** do
+   Se escolher instalar só um, ele é ativado na hora. Inclui os **gaps** do
    tiling (4/8/12px) e **altura do painel** (26/32/34px).
    Aplica ao vivo o que dá; o resto pede relogar.
 9. **KWin — scripts** (opt-in, só KDE): instala os scripts de `kwin/`:

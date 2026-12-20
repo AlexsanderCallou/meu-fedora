@@ -43,6 +43,12 @@ tema antes de aplicar as etapas do Plasma/KWin.
   usuário se vira pra instalar. (Ex.: a máquina de referência é **AMD**, não
   NVIDIA; automatizar driver chutaria errado.)
 - Testar sintaxe após editar: `bash -n meu-fedora.sh`.
+- **Protótipo é referência visual, não de comportamento.** Mudança no
+  comportamento das janelas ou do KDE que o protótipo só sugere precisa do aceite
+  explícito do dono, citando o efeito. O projeto não imita o Omarchy/Hyprland.
+- **As janelas abrem como no KDE padrão**, com barra de título e botões. Não criar
+  regra global em `kwinrulesrc` nem passar ao Farol variáveis de ambiente: os apps
+  abertos por ele as herdam.
 - **Inventário sempre verificado na máquina real** antes de assumir qualquer
   coisa (mesma regra do meu-terminal).
 

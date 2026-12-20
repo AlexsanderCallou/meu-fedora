@@ -1092,32 +1092,6 @@ EOF
   info "color-scheme gerado: $f"
 }
 
-# Regra global do KWin: remover a barra de título das janelas. Formato do Plasma
-# 6.8: [General] Order=<grupos> + decorationpolicy=none (Forçar). Acrescenta a
-# nossa regra sem mexer nas outras do usuário; idempotente.
-write_notitlebar_rule() {
-  local uuid="a1f0c0de-meu-fedora-notitle" order
-  if have kreadconfig6; then
-    order="$(kreadconfig6 --file kwinrulesrc --group General --key Order 2>/dev/null || true)"
-  fi
-  if [ -z "${order:-}" ]; then
-    order="$uuid"
-  elif ! printf '%s' "$order" | tr ',' '\n' | grep -qxF "$uuid"; then
-    order="$order,$uuid"
-  fi
-  backup_file "$HOME/.config/kwinrulesrc" || true
-  {
-    kwriteconfig6 --file kwinrulesrc --group General --key Order "$order"
-    kwriteconfig6 --file kwinrulesrc --group "$uuid" --key Description "meu-fedora — sem barra de título"
-    kwriteconfig6 --file kwinrulesrc --group "$uuid" --key decorationpolicy none
-    kwriteconfig6 --file kwinrulesrc --group "$uuid" --key decorationpolicyrule 2
-    kwriteconfig6 --file kwinrulesrc --group "$uuid" --key wmclass ".*"
-    kwriteconfig6 --file kwinrulesrc --group "$uuid" --key wmclasscomplete false
-    kwriteconfig6 --file kwinrulesrc --group "$uuid" --key wmclassmatch 3
-  } || { warn "falha ao gravar a regra 'sem barra de título'"; return 0; }
-  info "regra 'sem barra de título' aplicada (global)."
-}
-
 configure_plasma_colors() {
   local modo tema ativo scheme
   local paletas=("Catppuccin Mocha" "Tokyo Night" "Nord")
@@ -1164,22 +1138,17 @@ configure_plasma_colors() {
   info "Para trocar o esquema, abra Configurações do Sistema e procure por Cores."
 }
 
-# Visual do KWin/Plasma: tema de cores, janelas sem titlebar, gaps e painel.
+# Visual do KWin/Plasma: tema de cores, gaps e painel.
 step_kwin_vibe() {
-  step "KWin/Plasma — visual (tema, janelas, gaps, painel)"
+  step "KWin/Plasma — visual (tema, gaps, painel)"
 
   local gap alt
   # 1) Esquemas de cores
   configure_plasma_colors
   REPORT_PLASMA=1
 
-  # 2) Janelas sem barra de título (visual limpo)
-  if ask_yn "Remover a barra de título das janelas (some o botão de fechar; fecha com Meta+C/Alt+F4)?" n; then
-    if have kwriteconfig6; then write_notitlebar_rule; else warn "kwriteconfig6 ausente; regra pulada."; fi
-  fi
-
-  # 3) Gaps do tiling — aplicado ao vivo pela API de script do KWin.
-  gap="$(ask_choice "Espaço entre janelas em tile:" "8px (vibe Omarchy)" "4px (padrão do Plasma)" "12px (bem espaçado)")"
+  # 2) Gaps do tiling — aplicado ao vivo pela API de script do KWin.
+  gap="$(ask_choice "Espaço entre janelas em tile:" "8px (padrão do meu-fedora)" "4px (padrão do Plasma)" "12px (bem espaçado)")"
   case "$gap" in
     "4"*)  gap=4 ;;
     "12"*) gap=12 ;;
@@ -1192,10 +1161,10 @@ step_kwin_vibe() {
     warn "não apliquei os gaps; ajuste em Meta+T › padding ($gap px)."
   fi
 
-  # 4) Guarda a altura para aplicar depois que o painel estiver montado.
+  # 3) Guarda a altura para aplicar depois que o painel estiver montado.
   if have gdbus && [ -n "${DBUS_SESSION_BUS_ADDRESS:-}" ] \
-     && ask_yn "Ajustar a altura do painel (vibe Omarchy)?" s; then
-    alt="$(ask_choice "Altura do painel:" "34px (vibe Omarchy)" "32px (padrão)" "26px (compacto)")"
+     && ask_yn "Ajustar a altura do painel?" s; then
+    alt="$(ask_choice "Altura do painel:" "34px (padrão do meu-fedora)" "32px" "26px (compacto)")"
     case "$alt" in
       "26"*) alt=26 ;;
       "32"*) alt=32 ;;
@@ -1204,11 +1173,7 @@ step_kwin_vibe() {
     PANEL_HEIGHT="$alt"
   fi
 
-  # Aplica as regras de janela sem relogar.
-  if have gdbus && [ -n "${DBUS_SESSION_BUS_ADDRESS:-}" ]; then
-    gdbus call --session --dest org.kde.KWin --object-path /KWin --method org.kde.KWin.reconfigure >/dev/null 2>&1 || true
-  fi
-  warn "tema/decoração podem exigir relogar para aplicar 100%."
+  warn "o tema pode exigir relogar para aplicar 100%."
 }
 
 # Geocodifica uma cidade via Open-Meteo (sem chave). Imprime "lat lon tz place"
@@ -1340,7 +1305,7 @@ install_bar_theme() {
 # widgets nativos, bandeja e Kickoff. Preserva a altura configurada no painel.
 step_kde_bar() {
   step "Barra híbrida (widgets stock + relógio/clima e cpu/ram próprios)"
-  if ! ask_yn "Instalar a barra híbrida (widgets originais + relógio/clima + cpu/ram)?" s; then
+  if ! ask_yn "Instalar a barra híbrida? Ela substitui o painel atual: fica no topo e sem a lista de janelas abertas." s; then
     return 0
   fi
 

@@ -2,7 +2,7 @@ const ULTRAWIDE_MIN_ASPECT = 2.0;
 const ULTRAWIDE_LEFT_SHARE = 0.6;
 const STANDARD_LEFT_SHARE = 0.5;
 const COLUMN_TOLERANCE = 0.02;
-// Espaço (px) nas bordas e entre janelas — vibe Omarchy. Configurável via kwinrc
+// Espaço (px) nas bordas e entre janelas. Configurável via kwinrc
 // [Script-custom-tile-60-40] gap=<px>.
 const GAP = readConfig("gap", 8);
 // Painel flutuante do Plasma: o KWin só reserva a espessura do painel, mas a

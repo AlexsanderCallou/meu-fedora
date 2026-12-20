@@ -12,7 +12,9 @@ if systemctl --user is-active --quiet "$unit"; then
     exec systemctl --user stop "$unit"
 fi
 
+# Não defina QT_WAYLAND_SHELL_INTEGRATION aqui: os apps abertos pelo Farol herdam
+# o ambiente e abririam como overlay, sem barra de título. O Main.qml já pede o
+# layer-shell só para a janela dele.
 exec systemd-run --user --quiet --collect --unit="$unit" --service-type=exec \
     --property=PartOf=graphical-session.target \
-    --setenv=QT_WAYLAND_SHELL_INTEGRATION=layer-shell \
     qml-qt6 -a widget --transparent -f "$qml"
