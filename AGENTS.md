@@ -135,9 +135,12 @@ Perguntado na hora (não versionado): git `user.email` (no passo do terminal),
 - Flatpaks habituais: Bitwarden, Teams, Spotify, Bottles, Podman
   Desktop, Audacity, FreeCAD, OnlyOffice, VLC.
 - **Discord**: etapa própria (não é mais só Flatpak). Pergunta na hora entre
-  **Phoenix** (RPM nativo em Rust, novidade; endpoint stable oficial de `.rpm`,
-  em `DISCORD_RPM_URL`) e **Flatpak** (Flathub, cliente clássico), ou pular —
-  default (Enter) = Phoenix.
+  **RPM oficial** (download `.rpm` de `discord.com`, em `DISCORD_RPM_URL`) e
+  **Flatpak** (Flathub), ou pular — default (Enter) = RPM. Os dois são o cliente
+  oficial em **Electron**; muda só o empacotamento. O **Phoenix** (cliente nativo
+  em Rust/GPUI da própria Discord) é **alpha liberado por rollout server-side** e
+  **não** sai por essa URL — o instalador não o entrega (quando a Discord o ativar
+  na conta, o próprio updater troca o client). Não rotular essa etapa de "Phoenix".
 - **Meta+setas / Meta+PgUp são do script `kwin/custom-tile-60-40`** (60/40 no
   ultrawide, 50/50 no resto, gap, passa entre monitores; PgUp = maximizar com
   gap). As ações nativas *Quick Tile* e *Maximizar* ficam **sem tecla**. Antes de

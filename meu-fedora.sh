@@ -525,31 +525,34 @@ step_flatpaks() {
   fi
 }
 
-# Discord — Phoenix (RPM nativo em Rust, novidade de 2026) OU Flatpak (Flathub,
-# cliente clássico em Electron). O endpoint stable oficial de .rpm já aponta pro
-# Phoenix; override por DISCORD_RPM_URL se precisar. Enter = Phoenix.
+# Discord — RPM oficial (discord.com) OU Flatpak (Flathub). Os dois são o cliente
+# oficial em Electron; muda só o empacotamento (RPM auto-atualiza; Flatpak fica no
+# sandbox). A URL é o download .rpm stable oficial; override por DISCORD_RPM_URL se
+# precisar. Enter = RPM. (O "Phoenix", cliente nativo em Rust/GPUI da própria
+# Discord, é alpha liberado por rollout server-side e NÃO sai por essa URL — quando
+# a Discord o ativar, o próprio updater troca o client no lugar.)
 DISCORD_RPM_URL="${DISCORD_RPM_URL:-https://discord.com/api/download?platform=linux&format=rpm}"
 
 step_discord() {
   step "Discord"
   local escolha tmp
   escolha="$(ask_choice "Como instalar o Discord?" \
-    "Phoenix (RPM nativo em Rust, novidade)" \
-    "Flatpak (Flathub, cliente clássico)" \
+    "RPM oficial (discord.com, Electron)" \
+    "Flatpak (Flathub, Electron)" \
     "Pular (não instalar)")"
   case "$escolha" in
-    Phoenix*)
+    RPM*)
       if rpm_have discord; then
         info "Discord (RPM) já instalado"
       elif flatpak info com.discordapp.Discord >/dev/null 2>&1; then
         info "Discord já instalado via Flatpak; pulando o RPM"
       else
         tmp="$(mktemp -d)"
-        info "baixando o Discord Phoenix (RPM)"
+        info "baixando o Discord (RPM oficial)"
         if curl -fSL --retry 2 -o "$tmp/Discord.rpm" "$DISCORD_RPM_URL"; then
-          as_root dnf install -y "$tmp/Discord.rpm" || warn "falha ao instalar o Discord Phoenix"
+          as_root dnf install -y "$tmp/Discord.rpm" || warn "falha ao instalar o Discord (RPM)"
         else
-          warn "falha ao baixar o Discord Phoenix"
+          warn "falha ao baixar o Discord (RPM)"
           warn "Baixe o .rpm em: $DISCORD_RPM_URL"
         fi
         rm -rf "$tmp"
