@@ -1,0 +1,104 @@
+#!/usr/bin/env bash
+#
+# meu-fedora — o dia a dia depois da instalação: comandos, snapshot, manual e
+# atualizar (puxa a versão nova do repositório e reaplica o que está instalado).
+#
+set -euo pipefail
+
+REPO="${MEU_FEDORA_REPO:-${XDG_DATA_HOME:-$HOME/.local/share}/meu-fedora/repo}"
+MANUAL="${MEU_FEDORA_MANUAL:-${XDG_DATA_HOME:-$HOME/.local/share}/meu-fedora/manual.md}"
+SYSTEM_BIN="${MEU_FEDORA_SYSTEM_BIN:-/usr/local/bin}"
+USER_COMMANDS="${XDG_CONFIG_HOME:-$HOME/.config}/meu-fedora/comandos.txt"
+
+err() { printf '[erro]  %s\n' "$*" >&2; }
+
+usage() {
+  cat <<'EOF'
+meu-fedora — uso do dia a dia
+
+  meu-fedora comandos            lista os comandos (do meu-fedora e os seus)
+  meu-fedora snapshot [--force]  cria um snapshot do sistema
+  meu-fedora atualizar           baixa a versão nova e reaplica o que está instalado
+  meu-fedora manual              abre o manual (inclui como restaurar um snapshot)
+  meu-fedora ajuda               mostra esta lista
+EOF
+}
+
+cmd_comandos() {
+  cat <<'EOF'
+DO MEU-FEDORA
+  meu-fedora              Este comando (rode sem argumentos para a lista)
+  reset-forticlient       Reinicia systemd-resolved e FortiClient (sudo)
+  clima                   Clima e previsão da sua cidade (Open-Meteo)
+  fedora-system-snapshot  Snapshot do sistema; use 'meu-fedora snapshot'
+  onedrive_tray           Bandeja do OneDrive, se você optou por compilá-la
+
+EOF
+  printf 'SEUS (%s)\n' "$USER_COMMANDS"
+  if [ -f "$USER_COMMANDS" ]; then
+    cat -- "$USER_COMMANDS"
+  else
+    printf '  Nenhum ainda. Crie o arquivo acima e escreva seus comandos do jeito que quiser.\n'
+  fi
+}
+
+cmd_snapshot() {
+  local tool="$SYSTEM_BIN/fedora-system-snapshot"
+  if [ ! -e "$tool" ]; then
+    err "fedora-system-snapshot não está instalado; a etapa de comandos do instalador o instala."
+    return 1
+  fi
+  sudo "$tool" "$@"
+  printf 'Para restaurar: meu-fedora manual (seção Snapshots).\n'
+}
+
+cmd_manual() {
+  if [ ! -f "$MANUAL" ]; then
+    err "manual não encontrado em $MANUAL; rode 'meu-fedora atualizar' ou o instalador."
+    return 1
+  fi
+  if command -v glow >/dev/null 2>&1; then
+    glow -p "$MANUAL"
+  else
+    less "$MANUAL"
+  fi
+}
+
+cmd_atualizar() {
+  if [ ! -d "$REPO/.git" ]; then
+    err "não achei a cópia do meu-fedora em $REPO."
+    err "Rode uma vez, a partir de um clone do repositório: bash meu-fedora.sh --atualizar"
+    return 1
+  fi
+  git -C "$REPO" fetch --quiet
+  if [ "$(git -C "$REPO" rev-list --count 'HEAD..@{u}')" = 0 ]; then
+    printf 'O meu-fedora já está atualizado.\n'
+    return 0
+  fi
+  printf 'Novidades:\n'
+  git -C "$REPO" log --oneline 'HEAD..@{u}'
+  if ! git -C "$REPO" merge --ff-only --quiet '@{u}' >/dev/null 2>&1; then
+    err "o clone em $REPO tem alterações locais; nada foi descartado."
+    err "Resolva lá com git (ou apague a pasta e rode o instalador de novo)."
+    return 1
+  fi
+  exec bash "$REPO/meu-fedora.sh" --atualizar
+}
+
+main() {
+  local sub="${1:-ajuda}"
+  [ "$#" -gt 0 ] && shift
+  case "$sub" in
+    comandos) cmd_comandos ;;
+    snapshot) cmd_snapshot "$@" ;;
+    manual) cmd_manual ;;
+    atualizar) cmd_atualizar ;;
+    ajuda | -h | --help) usage ;;
+    *)
+      usage >&2
+      return 2
+      ;;
+  esac
+}
+
+main "$@"

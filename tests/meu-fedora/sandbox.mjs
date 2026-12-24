@@ -66,7 +66,7 @@ export function readCalls(sb) {
 
 // Roda <script> (padrão: meu-fedora.sh do repositório) com stdin fechado.
 export function runScript(sb, args = [], { script = join(repo, "meu-fedora.sh"), env = {} } = {}) {
-  const r = spawnSync("bash", [script, ...args], {
+  const r = spawnSync("/bin/bash", [script, ...args], {
     env: sandboxEnv(sb, env),
     input: "",
     encoding: "utf8",
