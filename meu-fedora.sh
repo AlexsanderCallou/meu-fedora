@@ -295,6 +295,7 @@ step_terminal() {
 # Fica em no-wait.d (a espera dele não atrasa outros eventos) com o link exigido
 # em dispatcher.d. O backup fica fora dessas pastas: o dispatcher executaria a
 # cópia.
+FORTI_RECOVER_CHANGED=0
 install_forticlient_recover() {
   local here src dir="$NM_DISPATCHER_DIR" name="90-meu-fedora-forticlient"
   local dest
@@ -302,6 +303,10 @@ install_forticlient_recover() {
   src="$here/forticlient/recover-vpn"
   dest="$dir/no-wait.d/$name"
   [ -f "$src" ] && [ -d "$dir" ] || return 1
+  if [ -e "$dest" ] && [ -L "$dir/$name" ] && cmp -s "$src" "$dest"; then
+    return 0
+  fi
+  FORTI_RECOVER_CHANGED=1
   if [ -e "$dest" ] && ! cmp -s "$src" "$dest"; then
     as_root install -m 0644 "$dest" "$(dirname "$dir")/$name.bak-$(date +%Y%m%d-%H%M%S)" || return 1
   fi
@@ -1599,6 +1604,76 @@ EOF
     warn "sem sessão D-Bus: barra não aplicada ao vivo; rode dentro do Plasma."
   fi
 }
+# Onde cada comando de bin/ fica: o snapshot do sistema roda como root.
+command_dest() {
+  if [ "$1" = fedora-system-snapshot ]; then
+    printf '%s\n' "$SYSTEM_BIN/$1"
+  else
+    printf '%s\n' "$HOME/.local/bin/$1"
+  fi
+}
+
+# install_command_file <arquivo de bin/> — instala se mudou, com backup.
+# FILES_CHANGED=1 quando instala.
+install_command_file() {
+  local src="$1" dest
+  dest="$(command_dest "$(basename "$src")")"
+  if [ "$dest" = "$HOME/.local/bin/$(basename "$src")" ]; then
+    install_if_changed 0755 "$src" "$dest"
+    return
+  fi
+  if [ -e "$dest" ] && as_root cmp -s -- "$src" "$dest"; then return 0; fi
+  if [ -e "$dest" ]; then
+    as_root cp -a -- "$dest" "$dest.bak-$(date +%Y%m%d-%H%M%S-%N)" || return 1
+  fi
+  as_root install -m 0755 -- "$src" "$dest" || return 1
+  FILES_CHANGED=1
+}
+
+# A cheatsheet pessoal vira ~/.config/meu-fedora/comandos.txt (lida pelo
+# 'meu-fedora comandos'). Um comandos.txt existente nunca é sobrescrito.
+migrate_cheatsheet() {
+  local old="$HOME/.local/bin/cheatsheet"
+  local new="${XDG_CONFIG_HOME:-$HOME/.config}/meu-fedora/comandos.txt"
+  [ -f "$old" ] && [ ! -e "$new" ] || return 0
+  mkdir -p "$(dirname "$new")" || return 0
+  if ! bash "$old" > "$new.tmp-$$" 2>/dev/null; then
+    rm -f "$new.tmp-$$"
+    warn "não consegui copiar a saída da cheatsheet; ela continua em $old."
+    return 0
+  fi
+  mv -f "$new.tmp-$$" "$new" && mv -f "$old" "$old.bak-$(date +%Y%m%d-%H%M%S-%N)" || return 0
+  report_updated "cheatsheet migrada para $new"
+  info "sua cheatsheet virou $new; veja com 'meu-fedora comandos'."
+}
+
+# Comando meu-fedora, manual, cópia do repositório para o 'atualizar' e a
+# migração da cheatsheet. Usado pela instalação e pelo modo atualizar.
+install_meu_fedora_command() {
+  local here data clone url
+  here="$(cd -P "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+  data="${XDG_DATA_HOME:-$HOME/.local/share}"
+  clone="$data/meu-fedora/repo"
+  if [ ! -d "$clone/.git" ] && [ "$here" != "$clone" ]; then
+    url="$(git -C "$here" remote get-url origin 2>/dev/null || true)"
+    if [ -z "$url" ]; then
+      warn "esta pasta não é um clone git; sem a cópia em $clone, o 'meu-fedora atualizar' não funciona."
+    elif git clone --quiet "$url" "$clone"; then
+      info "cópia do meu-fedora em $clone (usada pelo 'meu-fedora atualizar')."
+    else
+      warn "não consegui clonar $url; o 'meu-fedora atualizar' não vai funcionar."
+    fi
+  fi
+  FILES_CHANGED=0
+  if install_if_changed 0755 "$here/bin/meu-fedora" "$HOME/.local/bin/meu-fedora" &&
+     install_if_changed 0644 "$here/docs/guides/manual.md" "$data/meu-fedora/manual.md"; then
+    if [ "$FILES_CHANGED" = 1 ]; then report_updated "comando meu-fedora e manual"; fi
+  else
+    warn "falha ao instalar o comando meu-fedora."
+  fi
+  migrate_cheatsheet
+}
+
 step_commands() {
   step "Comandos personalizados (~/.local/bin)"
   ensure_local_bin
@@ -1611,19 +1686,16 @@ step_commands() {
   for f in "$here"/bin/*; do
     [ -f "$f" ] || continue
     base="$(basename "$f")"
-    if [ "$base" = "fedora-system-snapshot" ]; then
-      # Snapshot do sistema roda via snapper (root) — vai pra /usr/local/bin.
-      as_root cp -a "$SYSTEM_BIN/$base" "$SYSTEM_BIN/$base.bak-$(date +%Y%m%d-%H%M%S)" 2>/dev/null || true
-      as_root install -m 0755 "$f" "$SYSTEM_BIN/$base" \
-        && info "instalado (root): $SYSTEM_BIN/$base" \
-        || warn "falha ao instalar $base em $SYSTEM_BIN"
-      continue
+    [ "$base" = meu-fedora ] && continue
+    if install_command_file "$f"; then
+      info "instalado: $(command_dest "$base")"
+    else
+      warn "falha ao instalar $base"
     fi
-    backup_file "$HOME/.local/bin/$base" && install -m 0755 "$f" "$HOME/.local/bin/$base" \
-      && info "instalado: ~/.local/bin/$base" \
-      || warn "falha ao instalar $base"
   done
+  install_meu_fedora_command
   info "Dica: rode 'clima' uma vez para configurar sua cidade."
+  info "Seus comandos e o manual: 'meu-fedora comandos' e 'meu-fedora manual'."
 }
 step_snapshots() {
   step "Snapshots (snapper)"
@@ -1702,7 +1774,7 @@ print_report() {
   printf "    - Snapshot manual: sudo fedora-system-snapshot\n"
   printf '\n'
   printf "  %s Arquivos sobrescritos foram salvos como *.bak-<timestamp>.\n" "•"
-  printf "  %s Dúvidas de comandos: rode 'cheatsheet'.\n" "•"
+  printf "  %s Seus comandos: 'meu-fedora comandos'. Manual: 'meu-fedora manual'.\n" "•"
   printf '\n'
 }
 
@@ -1803,9 +1875,41 @@ update_kwin_scripts() {
     warn "sem sessão D-Bus: os scripts do KWin novos valem depois de relogar."
   fi
 }
-update_commands() { :; }
-update_forticlient() { :; }
-install_meu_fedora_command() { :; }
+update_commands() {
+  local here f base dest
+  here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+  for f in "$here"/bin/*; do
+    [ -f "$f" ] || continue
+    base="$(basename "$f")"
+    [ "$base" = meu-fedora ] && continue
+    dest="$(command_dest "$base")"
+    if [ ! -e "$dest" ]; then
+      report_missing "comando $base"
+      continue
+    fi
+    FILES_CHANGED=0
+    if install_command_file "$f"; then
+      if [ "$FILES_CHANGED" = 1 ]; then report_updated "comando $base"; fi
+    else
+      warn "falha ao atualizar o comando $base."
+    fi
+  done
+}
+
+update_forticlient() {
+  local data="${XDG_DATA_HOME:-$HOME/.local/share}"
+  if rpm_have forticlient && [ -d "$data/plasma/desktoptheme/meu-fedora" ]; then
+    apply_forticlient_icon
+  fi
+  if [ -e "$NM_DISPATCHER_DIR/no-wait.d/90-meu-fedora-forticlient" ]; then
+    FORTI_RECOVER_CHANGED=0
+    if install_forticlient_recover; then
+      if [ "$FORTI_RECOVER_CHANGED" = 1 ]; then report_updated "destrave do FortiClient"; fi
+    else
+      warn "falha ao atualizar o destrave do FortiClient."
+    fi
+  fi
+}
 
 print_update_report() {
   local item

@@ -2,8 +2,10 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { makeSandbox, runScript } from "./sandbox.mjs";
 
-test("--atualizar numa máquina sem nada do meu-fedora: termina com 0 e diz que nada mudou", () => {
-  const r = runScript(makeSandbox(), ["--atualizar"]);
+test("--atualizar numa máquina sem nada do meu-fedora: na segunda vez termina com 0 e diz que nada mudou", () => {
+  const sb = makeSandbox();
+  assert.equal(runScript(sb, ["--atualizar"]).status, 0);
+  const r = runScript(sb, ["--atualizar"]);
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.stdout, /Atualização concluída/);
   assert.match(r.stdout, /nada mudou/);

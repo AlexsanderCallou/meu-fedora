@@ -30,13 +30,20 @@ export function makeSandbox({ stubs = {}, rpm = [], dbus = false } = {}) {
     dbus,
   };
   for (const d of [sb.home, sb.bin, sb.systemBin, sb.dispatcher]) mkdirSync(d, { recursive: true });
-  const log = (name) => `#!/bin/sh\necho "${name} $*" >> '${sb.calls}'\n`;
+  const log = (name) => `#!/bin/bash\necho "${name} $*" >> '${sb.calls}'\n`;
   const all = { ...Object.fromEntries(DEFAULT_STUBS.map((n) => [n, log(n)])), ...stubs };
   // sudo só executa operações de arquivo cujos caminhos absolutos ficam dentro
   // do sandbox; o resto só fica registrado.
-  all.sudo ??= `${log("sudo")}case "$1" in install|cp|mv|ln|mkdir|rm|tee|chmod) ;; *) exit 0 ;; esac
-for a in "$@"; do case "$a" in /*) case "$a" in '${dir}'/*) ;; *) exit 0 ;; esac ;; esac; done
-exec "$@"\n`;
+  // Sem root de verdade, "install -o root -g root" falharia: o stub tira o dono.
+  all.sudo ??= `${log("sudo")}case "$1" in install|cp|mv|ln|mkdir|rm|tee|chmod|cmp) ;; *) exit 0 ;; esac
+for a in "$@"; do case "$a" in /*) case "$a" in '${dir}'/*|'${repo}'*) ;; *) exit 0 ;; esac ;; esac; done
+args=(); skip=0
+for a in "$@"; do
+  if [ "$skip" = 1 ]; then skip=0; continue; fi
+  case "$a" in -o|-g) skip=1; continue ;; esac
+  args+=("$a")
+done
+exec "\${args[@]}"\n`;
   all.rpm ??= `${log("rpm")}case " ${rpm.join(" ")} " in *" $2 "*) exit 0 ;; esac\nexit 1\n`;
   for (const [name, body] of Object.entries(all)) {
     if (body === null) continue;
