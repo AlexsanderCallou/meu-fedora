@@ -819,6 +819,126 @@ configure_plasma_wallpaper() {
   fi
 }
 
+# ---------------------------------------------------------------------------
+# Identidade de bloqueio e login: uma imagem estática por tema, derivada do
+# papel de parede ativo. Bloqueio (sessão), login (plasmalogin, root) e o
+# desligar-tela contra burn-in. Ver ai/specifications/2026-12-24-*.
+# ---------------------------------------------------------------------------
+IDENTITY_MARKER() { printf '%s/meu-fedora/identidade.aplicada' "${XDG_CONFIG_HOME:-$HOME/.config}"; }
+
+# resolve_identity_image — imprime o caminho da imagem estática a usar no
+# bloqueio/login, derivada do papel de parede ativo, ou retorna ≠0.
+resolve_identity_image() {
+  local cfg cns n plugin scene img data_home
+  data_home="${XDG_DATA_HOME:-$HOME/.local/share}"
+  cfg="${XDG_CONFIG_HOME:-$HOME/.config}/plasma-org.kde.plasma.desktop-appletsrc"
+  have kreadconfig6 || return 1
+  [ -f "$cfg" ] || return 1
+  cns="$(desktop_containments "$cfg")"
+  for n in $cns; do
+    plugin="$(kreadconfig6 --file "$cfg" --group Containments --group "$n" --key wallpaperplugin 2>/dev/null || true)"
+    [ -n "$plugin" ] || continue
+    img=""
+    case "$plugin" in
+      org.meufedora.ciclodia)
+        scene="$(kreadconfig6 --file "$cfg" --group Containments --group "$n" --group Wallpaper --group "$plugin" --group General --key Scene 2>/dev/null || true)"
+        [ -n "$scene" ] || scene="sertao-vivo"
+        img="$data_home/plasma/wallpapers/org.meufedora.ciclodia/contents/images/$scene/crepusculo-limpo.webp"
+        ;;
+      org.kde.image|com.plasma.wallpaper.wallhaven)
+        img="$(kreadconfig6 --file "$cfg" --group Containments --group "$n" --group Wallpaper --group "$plugin" --group General --key Image 2>/dev/null || true)"
+        img="${img#file://}"
+        ;;
+      *) continue ;;
+    esac
+    if [ -n "$img" ] && [ -f "$img" ]; then printf '%s\n' "$img"; return 0; fi
+  done
+  return 1
+}
+
+# configure_lockscreen_identity <imagem> — grava a imagem no bloqueio (sessão).
+configure_lockscreen_identity() {
+  local img="$1" rc
+  rc="${XDG_CONFIG_HOME:-$HOME/.config}/kscreenlockerrc"
+  have kwriteconfig6 || return 1
+  backup_file "$rc" || true
+  kwriteconfig6 --file "$rc" --group Greeter --key WallpaperPlugin org.kde.image || return 1
+  kwriteconfig6 --file "$rc" --group Greeter --group Wallpaper --group org.kde.image \
+    --group General --key Image "file://$img" || return 1
+}
+
+# configure_login_identity <imagem> — copia a imagem para um caminho de sistema
+# legível pelo greeter e grava o drop-in do plasmalogin (precisa de root). Se o
+# plasmalogin não está instalado, não faz nada. Se falta root, avisa e segue.
+configure_login_identity() {
+  local img="$1" confd dir dest dropin
+  have plasma-login-wallpaper || return 0
+  confd="${MEU_FEDORA_PLASMALOGIN_CONF_D:-/etc/plasmalogin.conf.d}"
+  dir="${MEU_FEDORA_LOGIN_WALLPAPER_DIR:-/usr/share/wallpapers/meu-fedora-login}"
+  dest="$dir/meu-fedora-login.${img##*.}"
+  dropin="$confd/10-meu-fedora.conf"
+  if ! as_root mkdir -p "$dir" "$confd" 2>/dev/null; then
+    warn "sem privilégios para configurar o login (plasmalogin); tela de login mantida."
+    return 1
+  fi
+  if ! as_root install -m 0644 -- "$img" "$dest" 2>/dev/null; then
+    warn "não consegui copiar a imagem do login para $dir."
+    return 1
+  fi
+  if [ -e "$dropin" ]; then as_root cp -a -- "$dropin" "$dropin.bak-$(date +%Y%m%d-%H%M%S-%N)" 2>/dev/null || true; fi
+  if ! printf '[Greeter]\nWallpaperPlugin=org.kde.image\n\n[Greeter][Wallpaper][org.kde.image][General]\nImage=file://%s\nPreviewImage=file://%s\n' \
+       "$dest" "$dest" | as_root tee "$dropin" >/dev/null 2>&1; then
+    warn "não consegui gravar o drop-in do login em $confd."
+    return 1
+  fi
+  as_root chmod 0644 "$dropin" 2>/dev/null || true
+}
+
+# configure_screen_off [segundos] — desliga a tela após ocioso (proteção contra
+# burn-in da imagem estática). Plasma 6: powerdevilrc, perfil AC. Default 480s.
+configure_screen_off() {
+  local secs="${1:-480}" rc
+  rc="${XDG_CONFIG_HOME:-$HOME/.config}/powerdevilrc"
+  have kwriteconfig6 || return 1
+  backup_file "$rc" || true
+  kwriteconfig6 --file "$rc" --group AC --group Display --key TurnOffDisplayWhenIdle true || return 1
+  kwriteconfig6 --file "$rc" --group AC --group Display --key TurnOffDisplayIdleTimeoutSec "$secs" || return 1
+}
+
+# step_lock_login — passo do instalador: aplica a identidade de bloqueio e
+# login (com aceite, citando o efeito) e marca que a máquina a tem.
+step_lock_login() {
+  local img marker
+  step "Identidade de bloqueio e login"
+  if ! resolve_identity_image >/dev/null 2>&1; then
+    info "Nenhum papel de parede reconhecido ainda; pulando a identidade de bloqueio e login."
+    return 0
+  fi
+  info "Deixa a tela de bloqueio e a de login com a imagem do tema escolhido e desliga a tela após ~8 min (proteção contra retenção de imagem). A tela de login usa o plasmalogin e pede sudo."
+  ask_yn "Aplicar a identidade de bloqueio e login seguindo o papel de parede?" s || return 0
+  img="$(resolve_identity_image)" || return 0
+  if configure_lockscreen_identity "$img"; then REPORT_PLASMA=1; fi
+  configure_login_identity "$img" || true
+  configure_screen_off || true
+  marker="$(IDENTITY_MARKER)"
+  mkdir -p "$(dirname "$marker")" && : > "$marker"
+  info "Identidade aplicada. Relogue para ver a nova tela de login; o bloqueio já usa a imagem do tema."
+}
+
+# update_lock_login — no modo atualizar, reaplica a identidade só se a máquina
+# já a tem (marcador), sem perguntar.
+update_lock_login() {
+  local img
+  if [ ! -f "$(IDENTITY_MARKER)" ]; then report_missing "identidade de bloqueio e login"; return 0; fi
+  if img="$(resolve_identity_image)"; then
+    if configure_lockscreen_identity "$img"; then report_updated "identidade de bloqueio e login"; REPORT_PLASMA=1; fi
+    configure_login_identity "$img" || true
+  else
+    warn "não consegui resolver a imagem da identidade; bloqueio/login mantidos."
+  fi
+  configure_screen_off || true
+}
+
 # Atalhos de sessão do Plasma. Os argumentos após a ação são tipos GVariant.
 kglobal_call() {
   local method="$1"
@@ -1972,6 +2092,7 @@ main_update() {
   update_kwin_scripts
   update_commands
   update_forticlient
+  update_lock_login
   install_meu_fedora_command
   print_update_report
 }
@@ -2007,6 +2128,7 @@ main() {
       fi
     fi
     configure_plasma_wallpaper
+    step_lock_login
   fi
   step_commands
   step_snapshots
