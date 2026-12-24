@@ -1012,8 +1012,8 @@ write_colorscheme() {
   S0=$(hex2rgb "$6"); S1=$(hex2rgb "$7"); TEXT=$(hex2rgb "$8"); SUB=$(hex2rgb "$9")
   ACCENT=$(hex2rgb "${10}"); RED=$(hex2rgb "${11}"); GREEN=$(hex2rgb "${12}"); YELLOW=$(hex2rgb "${13}")
   mkdir -p "$dir"; f="$dir/${id}.colors"
-  backup_file "$f" || true
-  cat > "$f" <<EOF
+  local new="$f.new-$$"
+  cat > "$new" <<EOF
 [ColorEffects:Disabled]
 Color=56,56,56
 ColorAmount=0
@@ -1134,7 +1134,28 @@ inactiveBackground=$BASE
 inactiveBlend=$SUB
 inactiveForeground=$SUB
 EOF
+  if [ -f "$f" ] && cmp -s "$new" "$f"; then
+    rm -f "$new"
+    return 0
+  fi
+  backup_file "$f" || true
+  mv -f "$new" "$f" || return 1
+  COLORSCHEME_CHANGED=1
   info "color-scheme gerado: $f"
+}
+
+COLORSCHEME_CHANGED=0
+# write_known_colorscheme <Nome do esquema> — as paletas que o meu-fedora oferece.
+write_known_colorscheme() {
+  case "$1" in
+    "Catppuccin Mocha")
+      write_colorscheme CatppuccinMocha "$1" 1e1e2e 181825 11111b 313244 45475a cdd6f4 a6adc8 cba6f7 f38ba8 a6e3a1 f9e2af ;;
+    "Tokyo Night")
+      write_colorscheme TokyoNight "$1" 1a1b26 16161e 0e0e14 24283b 2a2e42 c0caf5 a9b1d6 7aa2f7 f7768e 9ece6a e0af68 ;;
+    "Nord")
+      write_colorscheme Nord "$1" 2e3440 272c36 1c2028 3b4252 434c5e eceff4 d8dee9 88c0d0 bf616a a3be8c ebcb8b ;;
+    *) return 1 ;;
+  esac
 }
 
 configure_plasma_colors() {
@@ -1148,14 +1169,7 @@ configure_plasma_colors() {
   fi
 
   for tema in "${instalar[@]}"; do
-    case "$tema" in
-      "Catppuccin Mocha")
-        write_colorscheme CatppuccinMocha "$tema" 1e1e2e 181825 11111b 313244 45475a cdd6f4 a6adc8 cba6f7 f38ba8 a6e3a1 f9e2af ;;
-      "Tokyo Night")
-        write_colorscheme TokyoNight "$tema" 1a1b26 16161e 0e0e14 24283b 2a2e42 c0caf5 a9b1d6 7aa2f7 f7768e 9ece6a e0af68 ;;
-      "Nord")
-        write_colorscheme Nord "$tema" 2e3440 272c36 1c2028 3b4252 434c5e eceff4 d8dee9 88c0d0 bf616a a3be8c ebcb8b ;;
-    esac
+    write_known_colorscheme "$tema"
   done
 
   if [ "${#instalar[@]}" -gt 1 ]; then
@@ -1314,8 +1328,11 @@ backup_plasma_package() {
     cp -a -- "$installed" "$cache/$(basename "$installed").bak-$(date +%Y%m%d-%H%M%S-%N)"
 }
 
-install_bar_theme() {
-  local here="$1" data="$2" config="$3" source_dir dest
+# copy_theme_files <repo> <data> — copia ícones e tema do Plasma, com backup
+# do que difere. THEME_FILES_CHANGED=1 se algo foi copiado. Não ativa nada.
+THEME_FILES_CHANGED=0
+copy_theme_files() {
+  local here="$1" data="$2" source_dir dest
   for source_dir in icons/meu-fedora-line plasma-theme/meu-fedora; do
     case "$source_dir" in
       icons/*) dest="$data/$source_dir" ;;
@@ -1328,7 +1345,13 @@ install_bar_theme() {
       rm -rf -- "$dest" || return 1
     fi
     mkdir -p "$(dirname "$dest")" && cp -a -- "$here/$source_dir" "$dest" || return 1
+    THEME_FILES_CHANGED=1
   done
+}
+
+install_bar_theme() {
+  local here="$1" data="$2" config="$3"
+  copy_theme_files "$here" "$data" || return 1
   if have kwriteconfig6; then
     if [ -e "$config/kdeglobals" ]; then backup_file "$config/kdeglobals" || return 1; fi
     kwriteconfig6 --file kdeglobals --group Icons --key Theme meu-fedora-line || return 1
@@ -1647,7 +1670,56 @@ NOT_INSTALLED=()
 report_updated() { UPDATED+=("$1"); }
 report_missing() { NOT_INSTALLED+=("$1"); }
 
-update_plasma() { :; }
+update_plasma() {
+  local here data pkg installed id nome
+  here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+  data="${XDG_DATA_HOME:-$HOME/.local/share}"
+
+  if [ -d "$data/plasma/desktoptheme/meu-fedora" ]; then
+    if copy_theme_files "$here" "$data"; then
+      if [ "$THEME_FILES_CHANGED" = 1 ]; then report_updated "tema do Plasma e ícones"; REPORT_PLASMA=1; fi
+    else
+      warn "falha ao atualizar o tema do Plasma."
+    fi
+  else
+    report_missing "tema do Plasma e ícones"
+  fi
+
+  for nome in "Catppuccin Mocha" "Tokyo Night" "Nord"; do
+    id="${nome// /}"
+    [ -f "$data/color-schemes/$id.colors" ] || continue
+    COLORSCHEME_CHANGED=0
+    write_known_colorscheme "$nome" >/dev/null || warn "falha ao atualizar o esquema $nome."
+    if [ "$COLORSCHEME_CHANGED" = 1 ]; then report_updated "esquema de cores $nome"; REPORT_PLASMA=1; fi
+  done
+
+  installed="$data/plasma/wallpapers/org.meufedora.ciclodia"
+  if [ -d "$installed" ]; then
+    if ! diff -qr -- "$here/wallpapers/org.meufedora.ciclodia" "$installed" >/dev/null; then
+      if install_diurnal_wallpaper org.meufedora.ciclodia >/dev/null; then
+        report_updated "papel de parede Ciclo do Dia"; REPORT_PLASMA=1
+      else
+        warn "falha ao atualizar o Ciclo do Dia."
+      fi
+    fi
+  else
+    report_missing "papel de parede Ciclo do Dia"
+  fi
+
+  pkg="$here/plasmoid/org.meufedora.bar"
+  installed="$data/plasma/plasmoids/org.meufedora.bar"
+  if [ -d "$installed" ]; then
+    if ! diff -qr -- "$pkg" "$installed" >/dev/null; then
+      if backup_plasma_package "$installed" && kpackagetool6 -t Plasma/Applet -u "$pkg" >/dev/null; then
+        report_updated "barra híbrida"; REPORT_PLASMA=1
+      else
+        warn "falha ao atualizar a barra híbrida."
+      fi
+    fi
+  else
+    report_missing "barra híbrida"
+  fi
+}
 update_launcher() { :; }
 update_kwin_scripts() { :; }
 update_commands() { :; }
