@@ -4,9 +4,18 @@
 // máquina já tem a identidade. kwriteconfig6 é stub (logado): asseramos nas
 // chamadas; kreadconfig6 roda de verdade sobre o config semeado.
 import assert from "node:assert/strict";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
 import { makeSandbox, put, runScript } from "./sandbox.mjs";
+
+// Caminhos de sistema do login redirecionados para dentro do sandbox, mais o
+// binário do plasmalogin visível como stub. Devolve o env e os caminhos.
+function loginEnv(sb) {
+  const confd = join(sb.dir, "plasmalogin.conf.d");
+  const wdir = join(sb.dir, "login-wallpaper");
+  return { confd, wdir, env: { MEU_FEDORA_PLASMALOGIN_CONF_D: confd, MEU_FEDORA_LOGIN_WALLPAPER_DIR: wdir } };
+}
 
 // Semeia o papel de parede Ciclo do Dia com um cenário e instala o still dele.
 function seedCiclodia(sb, scene, { still = true } = {}) {
@@ -99,4 +108,38 @@ test("--atualizar não grava o bloqueio para um papel de parede que não reconhe
   const r = runScript(sb, ["--atualizar"]);
   assert.equal(r.status, 0, r.stderr);
   assert.deepEqual(lockCalls(r), [], "plugin desconhecido não deveria mexer no bloqueio");
+});
+
+// Stub que torna o plasmalogin "presente" na máquina de teste.
+const PLASMALOGIN_STUB = { "plasma-login-wallpaper": "#!/bin/bash\nexit 0\n" };
+
+test("--atualizar copia o still e grava o drop-in do plasmalogin", () => {
+  const sb = makeSandbox({ stubs: PLASMALOGIN_STUB });
+  seedCiclodia(sb, "horizonte");
+  markApplied(sb);
+  const { confd, wdir, env } = loginEnv(sb);
+  const r = runScript(sb, ["--atualizar"], { env });
+  assert.equal(r.status, 0, r.stderr);
+  const dest = join(wdir, "meu-fedora-login.webp");
+  assert.ok(existsSync(dest), `esperava a imagem copiada em ${dest}`);
+  const dropin = join(confd, "10-meu-fedora.conf");
+  assert.ok(existsSync(dropin), `esperava o drop-in em ${dropin}`);
+  const txt = readFileSync(dropin, "utf8");
+  assert.match(txt, /WallpaperPlugin=org\.kde\.image/);
+  assert.ok(txt.includes(`Image=file://${dest}`), `drop-in sem Image=file://${dest}:\n${txt}`);
+});
+
+test("--atualizar avisa e segue quando não há root para o login", () => {
+  const sb = makeSandbox({ stubs: { ...PLASMALOGIN_STUB, sudo: "#!/bin/bash\nexit 1\n" } });
+  const still = seedCiclodia(sb, "horizonte");
+  markApplied(sb);
+  const { confd, env } = loginEnv(sb);
+  const r = runScript(sb, ["--atualizar"], { env });
+  assert.equal(r.status, 0, r.stderr);
+  assert.ok(!existsSync(join(confd, "10-meu-fedora.conf")), "sem root, não deveria criar o drop-in");
+  // O bloqueio (sessão, sem root) ainda é aplicado.
+  assert.ok(
+    r.calls.some((c) => /^kwriteconfig6 .*kscreenlockerrc/.test(c) && c.includes(still)),
+    "o bloqueio deveria ser aplicado mesmo sem root para o login",
+  );
 });

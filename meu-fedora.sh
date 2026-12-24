@@ -867,6 +867,33 @@ configure_lockscreen_identity() {
     --group General --key Image "file://$img" || return 1
 }
 
+# configure_login_identity <imagem> — copia a imagem para um caminho de sistema
+# legível pelo greeter e grava o drop-in do plasmalogin (precisa de root). Se o
+# plasmalogin não está instalado, não faz nada. Se falta root, avisa e segue.
+configure_login_identity() {
+  local img="$1" confd dir dest dropin
+  have plasma-login-wallpaper || return 0
+  confd="${MEU_FEDORA_PLASMALOGIN_CONF_D:-/etc/plasmalogin.conf.d}"
+  dir="${MEU_FEDORA_LOGIN_WALLPAPER_DIR:-/usr/share/wallpapers/meu-fedora-login}"
+  dest="$dir/meu-fedora-login.${img##*.}"
+  dropin="$confd/10-meu-fedora.conf"
+  if ! as_root mkdir -p "$dir" "$confd" 2>/dev/null; then
+    warn "sem privilégios para configurar o login (plasmalogin); tela de login mantida."
+    return 1
+  fi
+  if ! as_root install -m 0644 -- "$img" "$dest" 2>/dev/null; then
+    warn "não consegui copiar a imagem do login para $dir."
+    return 1
+  fi
+  if [ -e "$dropin" ]; then as_root cp -a -- "$dropin" "$dropin.bak-$(date +%Y%m%d-%H%M%S-%N)" 2>/dev/null || true; fi
+  if ! printf '[Greeter]\nWallpaperPlugin=org.kde.image\n\n[Greeter][Wallpaper][org.kde.image][General]\nImage=file://%s\nPreviewImage=file://%s\n' \
+       "$dest" "$dest" | as_root tee "$dropin" >/dev/null 2>&1; then
+    warn "não consegui gravar o drop-in do login em $confd."
+    return 1
+  fi
+  as_root chmod 0644 "$dropin" 2>/dev/null || true
+}
+
 # update_lock_login — no modo atualizar, reaplica a identidade só se a máquina
 # já a tem (marcador), sem perguntar.
 update_lock_login() {
@@ -874,6 +901,7 @@ update_lock_login() {
   if [ ! -f "$(IDENTITY_MARKER)" ]; then report_missing "identidade de bloqueio e login"; return 0; fi
   if img="$(resolve_identity_image)"; then
     if configure_lockscreen_identity "$img"; then report_updated "identidade de bloqueio e login"; REPORT_PLASMA=1; fi
+    configure_login_identity "$img" || true
   else
     warn "não consegui resolver a imagem da identidade; bloqueio/login mantidos."
   fi
