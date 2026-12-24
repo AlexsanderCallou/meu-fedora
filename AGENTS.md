@@ -88,6 +88,11 @@ Perguntado na hora (não versionado): git `user.email` (no passo do terminal),
   cadeado pequeno quando a VPN está conectada) e **OneDrive** (nuvem, seta
   circular dentro da nuvem ou nuvem cortada). Originais do FortiClient recebem
   backup com timestamp. O OneDrive incorpora os SVGs durante a compilação.
+- **FortiClient preso após queda do túnel**: o `forticlient/recover-vpn`
+  (NetworkManager-dispatcher, `no-wait.d`) reinicia o `systemd-resolved` e o
+  `forticlient` só quando nenhuma interface `fctvpn*` existe e o
+  `/etc/resolv.conf` ainda é o gerado pelo FortiClient. Ele nunca derruba nem
+  reconecta a VPN. O `reset-forticlient` continua como recurso manual.
 - Papel de parede: **Ciclo do Dia** por padrão. O cenário troca de **pintura**
   por horário (aurora, manhã, meio-dia, tarde, crepúsculo, noite) × clima
   (limpo, nublado, chuvoso), sem efeitos animados. As pinturas vizinhas se

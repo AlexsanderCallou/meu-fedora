@@ -263,6 +263,28 @@ step_terminal() {
     warn "script-linux.sh não encontrado no meu-terminal; etapa pulada"
   fi
 }
+# Instala forticlient/recover-vpn no NetworkManager-dispatcher: quando o túnel
+# cai sem desconexão, reinicia o forticlient para o botão de conectar voltar.
+# Fica em no-wait.d (a espera dele não atrasa outros eventos) com o link exigido
+# em dispatcher.d. O backup fica fora dessas pastas: o dispatcher executaria a
+# cópia.
+install_forticlient_recover() {
+  local here src dir="/etc/NetworkManager/dispatcher.d" name="90-meu-fedora-forticlient"
+  local dest
+  here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+  src="$here/forticlient/recover-vpn"
+  dest="$dir/no-wait.d/$name"
+  [ -f "$src" ] && [ -d "$dir" ] || return 1
+  if [ -e "$dest" ] && ! cmp -s "$src" "$dest"; then
+    as_root install -m 0644 "$dest" "/etc/NetworkManager/$name.bak-$(date +%Y%m%d-%H%M%S)" || return 1
+  fi
+  as_root install -D -m 0755 -o root -g root "$src" "$dest" &&
+    as_root ln -sfn "$dest" "$dir/$name" || return 1
+  if have restorecon; then
+    as_root restorecon -F "$dest" || return 1
+  fi
+}
+
 # Instala ícones de linha para os estados da bandeja do FortiClient.
 apply_forticlient_icon() {
   local here imgdir tmp state svg dest converted stamp renderer
@@ -422,6 +444,14 @@ gpgkey=https://keys.anydesk.com/repos/RPM-GPG-KEY'
     fi
     if [ "$APPLY_PLASMA_THEME" = 1 ] && rpm_have forticlient; then
       apply_forticlient_icon
+    fi
+    if rpm_have forticlient &&
+       ask_yn "Destravar o FortiClient sozinho quando a VPN cair (reinicia o serviço; não reconecta)?" s; then
+      if install_forticlient_recover; then
+        info "FortiClient: destrave automático ativo. Depois de uma queda, é só conectar de novo."
+      else
+        warn "não consegui instalar o destrave do FortiClient; use 'reset-forticlient' quando a VPN travar."
+      fi
     fi
   fi
 }

@@ -58,7 +58,13 @@ outros ambientes ele informa que o tema requer Plasma e segue a instalação.
    FortiClient (cada um opcional, via repo oficial). Com o tema aceito, o
    FortiClient recebe escudos de linha na bandeja. O estado VPN conectada tem
    um cadeado dentro do escudo. A instalação salva os ICOs originais com
-   timestamp antes de substituí-los.
+   timestamp antes de substituí-los. Também pergunta se instala o **destrave
+   automático**: quando o túnel cai sem desconectar, o FortiClient fica preso e
+   não libera o botão de conectar. Um script do NetworkManager
+   (`forticlient/recover-vpn`) percebe a queda e reinicia o `systemd-resolved` e
+   o `forticlient`, como o `reset-forticlient`. Ele não reconecta: depois da
+   queda, é só clicar em conectar. Os registros ficam em
+   `journalctl -t meu-fedora-forticlient`.
 4. **Flatpaks** — Bitwarden, Teams, Spotify, Bottles, Podman Desktop,
    Audacity, FreeCAD, OnlyOffice, VLC (lista editável).
 5. **Discord** — escolha na hora: **Phoenix** (RPM nativo em Rust, novidade) ou
