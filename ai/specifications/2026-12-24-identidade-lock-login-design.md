@@ -59,6 +59,9 @@ Plasma/Fedora, destoando do desktop. O objetivo é o mesmo clima visual do login
 - Lock/login **seguem o cenário ativo** (reaplicar ao trocar).
 - Still padrão: **`crepúsculo-limpo`**.
 - Desligar a tela em **~8 min** como proteção de burn-in.
+  Correção de 2026-12-24: o `--atualizar` não regrava esse tempo. Ele é
+  gravado só no instalador; depois vale o que o usuário escolher nas
+  configurações de energia.
 
 ## Descobertas técnicas (confirmadas na máquina)
 

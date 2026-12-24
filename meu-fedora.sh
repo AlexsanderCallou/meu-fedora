@@ -891,7 +891,8 @@ step_lock_login() {
 }
 
 # update_lock_login — no modo atualizar, reaplica a identidade só se a máquina
-# já a tem (marcador), sem perguntar.
+# já a tem (marcador), sem perguntar. Não mexe no desligar-tela: o tempo é
+# gravado só no instalador, e depois vale o que o usuário escolher.
 update_lock_login() {
   local img
   if [ ! -f "$(IDENTITY_MARKER)" ]; then report_missing "identidade de bloqueio e login"; return 0; fi
@@ -901,7 +902,6 @@ update_lock_login() {
   else
     warn "não consegui resolver a imagem da identidade; bloqueio/login mantidos."
   fi
-  configure_screen_off || true
 }
 
 # Atalhos de sessão do Plasma. Os argumentos após a ação são tipos GVariant.

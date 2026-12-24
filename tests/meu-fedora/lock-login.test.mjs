@@ -4,7 +4,7 @@
 // máquina já tem a identidade. kwriteconfig6 é stub (logado): asseramos nas
 // chamadas; kreadconfig6 roda de verdade sobre o config semeado.
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
 import { makeSandbox, put, runScript } from "./sandbox.mjs";
@@ -148,20 +148,18 @@ function powerCalls(r) {
   return r.calls.filter((c) => /^kwriteconfig6 .*powerdevilrc/.test(c));
 }
 
-test("--atualizar liga o desligar-tela em ~8 min no perfil AC", () => {
+test("--atualizar não mexe no desligar-tela: respeita o tempo que o usuário escolheu", () => {
   const sb = makeSandbox();
   seedCiclodia(sb, "horizonte");
   markApplied(sb);
+  put(join(sb.home, ".config", "powerdevilrc"), "[AC][Display]\nTurnOffDisplayIdleTimeoutSec=1200\n");
   const r = runScript(sb, ["--atualizar"]);
   assert.equal(r.status, 0, r.stderr);
-  const pc = powerCalls(r);
-  assert.ok(
-    pc.some((c) => /--group AC --group Display/.test(c) && c.includes("TurnOffDisplayIdleTimeoutSec") && /\b480\b/.test(c)),
-    `esperava TurnOffDisplayIdleTimeoutSec=480 no AC, vi:\n${pc.join("\n")}`,
-  );
-  assert.ok(
-    pc.some((c) => c.includes("TurnOffDisplayWhenIdle") && /\btrue\b/.test(c)),
-    `esperava TurnOffDisplayWhenIdle=true, vi:\n${pc.join("\n")}`,
+  assert.deepEqual(powerCalls(r), [], "o atualizar não deveria regravar o desligar-tela");
+  assert.deepEqual(
+    readdirSync(join(sb.home, ".config")).filter((f) => f.startsWith("powerdevilrc.bak-")),
+    [],
+    "o atualizar não deveria fazer backup do powerdevilrc",
   );
 });
 
@@ -171,7 +169,6 @@ test("--atualizar não aplica a identidade quando a máquina ainda não a tem", 
   const r = runScript(sb, ["--atualizar"]);
   assert.equal(r.status, 0, r.stderr);
   assert.deepEqual(lockCalls(r), [], "sem marcador, não deveria mexer no bloqueio");
-  assert.deepEqual(powerCalls(r), [], "sem marcador, não deveria mexer no desligar-tela");
   assert.match(r.stdout, /identidade de bloqueio e login/);
 });
 
