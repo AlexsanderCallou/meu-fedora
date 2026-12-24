@@ -4,11 +4,18 @@ Comment=Ícones de linha do meu-fedora (estilo Omarchy/Waybar)
 Inherits=breeze-dark
 FollowsColorScheme=true
 
-Directories=status/22
+Directories=status/22,apps/22
 
 [status/22]
 Size=22
 Context=Status
+Type=Scalable
+MinSize=16
+MaxSize=512
+
+[apps/22]
+Size=22
+Context=Applications
 Type=Scalable
 MinSize=16
 MaxSize=512

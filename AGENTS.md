@@ -88,6 +88,17 @@ Perguntado na hora (não versionado): git `user.email` (no passo do terminal),
   cadeado pequeno quando a VPN está conectada) e **OneDrive** (nuvem, seta
   circular dentro da nuvem ou nuvem cortada). Originais do FortiClient recebem
   backup com timestamp. O OneDrive incorpora os SVGs durante a compilação.
+  O **Spotify** (Flatpak) pede o ícone da bandeja pelo nome
+  `com.spotify.Client-symbolic`, então basta o SVG de linha no tema
+  `meu-fedora-line` (contexto `apps/22`); o `com.spotify.Client` **sem** sufixo
+  fica de fora, para o menu e a barra de tarefas manterem o ícone verde original.
+  Tematizar a bandeja só funciona para apps que expõem um **nome** de ícone
+  (`IconName` no StatusNotifierItem); apps que empurram um **pixmap** pronto não
+  passam pelo tema. O **Kasts** é desse tipo: manda um pixmap a partir de um SVG
+  compilado no próprio binário (`kasts-tray-light.svg` no `qrc`), então nenhum
+  tema o alcança — mudá-lo exigiria repacotar o app, **fora de escopo** (não
+  confundir com o FortiClient, que lê os ícones de arquivos em disco e por isso
+  é substituível).
 - **Comando `meu-fedora`** (`bin/meu-fedora`): `comandos`, `snapshot`,
   `manual` (`docs/guides/manual.md`) e `atualizar`. O `atualizar` avança o
   clone em `~/.local/share/meu-fedora/repo` e roda `meu-fedora.sh
