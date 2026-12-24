@@ -70,8 +70,10 @@ Verificado na sessão de referência em 2026-12-13.
   `forticlient/recover-vpn` faz o mesmo sozinho quando o túnel cai sem desconectar.
 - `clima` — clima (Open-Meteo); **perguntar a localização** (hoje fixa no código).
 - `onedrive_tray` — tray do OneDrive; **instala + pergunta "login agora/depois"**.
-- `cheatsheet` — vira **esqueleto genérico**, listando só os comandos que o script
-  instala (revisar entrada por entrada).
+- `cheatsheet` — substituída pelo comando `meu-fedora` (2026-12-22):
+  `meu-fedora comandos` mostra os comandos do projeto e o
+  `~/.config/meu-fedora/comandos.txt` do usuário, para onde o instalador migra
+  a `cheatsheet` existente.
 - `fedora-system-snapshot` — wrapper que tira um snapshot rápido do sistema
   (recriar genérico; conteúdo exato a ler via sudo).
 

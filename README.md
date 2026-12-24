@@ -46,6 +46,21 @@ No KDE, responda **sim** a **Aplicar o tema meu-fedora no KDE Plasma?**
 KWin. Se preferir pular, o instalador segue com as etapas gerais. Em GNOME e
 outros ambientes ele informa que o tema requer Plasma e segue a instalação.
 
+## Depois da instalação: o comando `meu-fedora`
+
+```bash
+meu-fedora comandos            # os comandos do meu-fedora e os seus
+meu-fedora snapshot [--force]  # cria um snapshot do sistema
+meu-fedora atualizar           # baixa a versão nova e reaplica o que está instalado
+meu-fedora manual              # manual, inclusive como restaurar um snapshot
+```
+
+O `atualizar` não faz perguntas e não muda suas escolhas. Ele usa uma cópia do
+repositório em `~/.local/share/meu-fedora/repo`, criada pelo instalador. Numa
+máquina instalada antes de o comando existir, rode uma vez
+`bash meu-fedora.sh --atualizar` a partir de um clone do repositório. O manual
+completo está em [docs/guides/manual.md](docs/guides/manual.md).
+
 ## O que ele faz (etapas)
 
 1. **Pré-requisitos** — verifica o Fedora, identifica o ambiente gráfico,
@@ -108,8 +123,9 @@ outros ambientes ele informa que o tema requer Plasma e segue a instalação.
 12. **Papel de parede** (só KDE) — instala a coleção [Ciclo do Dia](#papéis-de-parede--ciclo-do-dia)
     por padrão. Também dá para buscar por texto no **Wallhaven** ou manter o
     papel de parede atual.
-13. **Comandos** — instala em `~/.local/bin`: `reset-forticlient`, `clima`,
-    `cheatsheet` e o `fedora-system-snapshot` (em `/usr/local/bin`).
+13. **Comandos** — instala em `~/.local/bin`: `meu-fedora`, `reset-forticlient`,
+    `clima` e o `fedora-system-snapshot` (em `/usr/local/bin`). Se existir uma
+    `cheatsheet` antiga, o conteúdo dela vira `~/.config/meu-fedora/comandos.txt`.
 14. **Snapshots** — aplica regras do `snapper` (timeline off; retenção 7d/3m/2a).
 15. **Hostname** — pergunta (default: não mexe).
 16. **Relatório** — resume os próximos passos (reiniciar `plasmashell`, logins

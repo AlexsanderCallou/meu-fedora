@@ -88,6 +88,16 @@ Perguntado na hora (não versionado): git `user.email` (no passo do terminal),
   cadeado pequeno quando a VPN está conectada) e **OneDrive** (nuvem, seta
   circular dentro da nuvem ou nuvem cortada). Originais do FortiClient recebem
   backup com timestamp. O OneDrive incorpora os SVGs durante a compilação.
+- **Comando `meu-fedora`** (`bin/meu-fedora`): `comandos`, `snapshot`,
+  `manual` (`docs/guides/manual.md`) e `atualizar`. O `atualizar` avança o
+  clone em `~/.local/share/meu-fedora/repo` e roda `meu-fedora.sh
+  --atualizar`, que **nunca pergunta**: reaplica só o que a máquina já tem
+  (pergunta nesse modo é erro, `no_questions_in_update`). Não refaz escolhas
+  nem instala programas. Os comandos pessoais ficam em
+  `~/.config/meu-fedora/comandos.txt`, fora do repo.
+- **Restaurar snapshot no Fedora**: o sistema monta `subvol=root`, então
+  `snapper rollback` não tem efeito. O manual ensina btrfs-assistant ou
+  `snapper undochange`.
 - **FortiClient preso após queda do túnel**: o `forticlient/recover-vpn`
   (NetworkManager-dispatcher, `no-wait.d`) reinicia o `systemd-resolved` e o
   `forticlient` só quando nenhuma interface `fctvpn*` existe e o

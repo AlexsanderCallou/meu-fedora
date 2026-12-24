@@ -55,8 +55,10 @@ meu-fedora manual          abre o manual
   - **Snapshots — restaurar**: dois caminhos, cada um com quando usar, o que
     acontece com o sistema e como desfazer se der errado:
     - btrfs-assistant (interface);
-    - `snapper` no terminal (`snapper list`, `snapper rollback <n>`,
-      reiniciar).
+    - `snapper` no terminal: `snapper list`, `snapper status <n>..0`,
+      `snapper undochange <n>..0`. Correção de 2026-12-24, conferida na
+      máquina: o Fedora monta `subvol=root` (fstab e `rootflags`), então
+      `snapper rollback` não tem efeito ali; o manual explica isso.
   - Comandos: onde fica `comandos.txt` e como editá-lo.
   - Atualizar: o que reaplica, o que não instala, onde ficam os backups.
 - O builder confere os passos de restauração na máquina real (Fedora, btrfs
