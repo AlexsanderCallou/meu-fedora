@@ -894,6 +894,17 @@ configure_login_identity() {
   as_root chmod 0644 "$dropin" 2>/dev/null || true
 }
 
+# configure_screen_off [segundos] — desliga a tela após ocioso (proteção contra
+# burn-in da imagem estática). Plasma 6: powerdevilrc, perfil AC. Default 480s.
+configure_screen_off() {
+  local secs="${1:-480}" rc
+  rc="${XDG_CONFIG_HOME:-$HOME/.config}/powerdevilrc"
+  have kwriteconfig6 || return 1
+  backup_file "$rc" || true
+  kwriteconfig6 --file "$rc" --group AC --group Display --key TurnOffDisplayWhenIdle true || return 1
+  kwriteconfig6 --file "$rc" --group AC --group Display --key TurnOffDisplayIdleTimeoutSec "$secs" || return 1
+}
+
 # update_lock_login — no modo atualizar, reaplica a identidade só se a máquina
 # já a tem (marcador), sem perguntar.
 update_lock_login() {
@@ -905,6 +916,7 @@ update_lock_login() {
   else
     warn "não consegui resolver a imagem da identidade; bloqueio/login mantidos."
   fi
+  configure_screen_off || true
 }
 
 # Atalhos de sessão do Plasma. Os argumentos após a ação são tipos GVariant.
