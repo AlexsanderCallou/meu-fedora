@@ -92,3 +92,15 @@ test("segunda execução não cria backup novo", () => {
   assert.equal(backups(sb).length, primeira);
   assert.match(r.stdout, /nada mudou/);
 });
+
+test("esquema ativo atualizado: reaplica o mesmo esquema para as cores novas valerem", () => {
+  const sb = sandbox();
+  put(data(sb, "color-schemes/Nord.colors"), "antigo");
+  put(join(sb.home, ".config/kdeglobals"), "[General]\nColorScheme=Nord\n");
+  const r = run(sb);
+  assert.equal(r.status, 0, r.stderr);
+  const applies = r.calls.filter((c) => /^plasma-apply-colorscheme /.test(c));
+  assert.equal(applies.length, 2, applies.join("\n"));
+  assert.notEqual(applies[0], "plasma-apply-colorscheme Nord");
+  assert.equal(applies[1], "plasma-apply-colorscheme Nord");
+});

@@ -6,6 +6,8 @@
 set -euo pipefail
 
 REPO="${MEU_FEDORA_REPO:-${XDG_DATA_HOME:-$HOME/.local/share}/meu-fedora/repo}"
+# Último commit do clone que foi aplicado na máquina até o fim.
+APPLIED="$REPO/.git/meu-fedora-aplicado"
 MANUAL="${MEU_FEDORA_MANUAL:-${XDG_DATA_HOME:-$HOME/.local/share}/meu-fedora/manual.md}"
 SYSTEM_BIN="${MEU_FEDORA_SYSTEM_BIN:-/usr/local/bin}"
 USER_COMMANDS="${XDG_CONFIG_HOME:-$HOME/.config}/meu-fedora/comandos.txt"
@@ -70,19 +72,31 @@ cmd_atualizar() {
     err "Rode uma vez, a partir de um clone do repositório: bash meu-fedora.sh --atualizar"
     return 1
   fi
+  local head
   git -C "$REPO" fetch --quiet
-  if [ "$(git -C "$REPO" rev-list --count 'HEAD..@{u}')" = 0 ]; then
+  head="$(git -C "$REPO" rev-parse HEAD)"
+  # Sem registro, o que está no clone foi aplicado pelo instalador.
+  [ -f "$APPLIED" ] || printf '%s\n' "$head" > "$APPLIED"
+  if [ "$(git -C "$REPO" rev-list --count 'HEAD..@{u}')" != 0 ]; then
+    printf 'Novidades:\n'
+    git -C "$REPO" log --oneline 'HEAD..@{u}'
+    if ! git -C "$REPO" merge --ff-only --quiet '@{u}' >/dev/null 2>&1; then
+      err "o clone em $REPO tem alterações locais; nada foi descartado."
+      err "Resolva lá com git (ou apague a pasta e rode o instalador de novo)."
+      return 1
+    fi
+    head="$(git -C "$REPO" rev-parse HEAD)"
+  elif [ "$(cat "$APPLIED")" = "$head" ]; then
     printf 'O meu-fedora já está atualizado.\n'
     return 0
+  else
+    printf 'Retomando a atualização que não terminou.\n'
   fi
-  printf 'Novidades:\n'
-  git -C "$REPO" log --oneline 'HEAD..@{u}'
-  if ! git -C "$REPO" merge --ff-only --quiet '@{u}' >/dev/null 2>&1; then
-    err "o clone em $REPO tem alterações locais; nada foi descartado."
-    err "Resolva lá com git (ou apague a pasta e rode o instalador de novo)."
+  if ! bash "$REPO/meu-fedora.sh" --atualizar; then
+    err "a atualização não terminou. Rode 'meu-fedora atualizar' de novo para continuar."
     return 1
   fi
-  exec bash "$REPO/meu-fedora.sh" --atualizar
+  printf '%s\n' "$head" > "$APPLIED"
 }
 
 main() {

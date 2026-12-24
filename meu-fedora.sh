@@ -296,6 +296,7 @@ step_terminal() {
 # em dispatcher.d. O backup fica fora dessas pastas: o dispatcher executaria a
 # cópia.
 FORTI_RECOVER_CHANGED=0
+FORTI_ICON_CHANGED=0
 install_forticlient_recover() {
   local here src dir="$NM_DISPATCHER_DIR" name="90-meu-fedora-forticlient"
   local dest
@@ -345,6 +346,7 @@ apply_forticlient_icon() {
        as_root cp -a -- "$dest" "$dest.new-$stamp" &&
        as_root cp -- "$converted" "$dest.new-$stamp" &&
        as_root mv -fT -- "$dest.new-$stamp" "$dest"; then
+      FORTI_ICON_CHANGED=1
       info "ícone do FortiClient padronizado: $state"
     else
       warn "falha ao trocar o ícone do FortiClient: $state"
@@ -1786,8 +1788,23 @@ NOT_INSTALLED=()
 report_updated() { UPDATED+=("$1"); }
 report_missing() { NOT_INSTALLED+=("$1"); }
 
+# O KDE copia as cores do esquema para o kdeglobals ao aplicá-lo; reescrever o
+# .colors não muda o esquema ativo, e aplicar o mesmo nome não faz nada. Passa
+# por outro esquema e volta ao do usuário, que continua o escolhido.
+reapply_colorscheme() {
+  local id="$1" kdeglobals="${XDG_CONFIG_HOME:-$HOME/.config}/kdeglobals"
+  have plasma-apply-colorscheme || return 0
+  backup_file "$kdeglobals" || true
+  if plasma-apply-colorscheme BreezeClassic >/dev/null 2>&1 &&
+     plasma-apply-colorscheme "$id" >/dev/null 2>&1; then
+    info "esquema $id reaplicado com as cores novas."
+  else
+    warn "não consegui reaplicar $id; selecione outro esquema e volte a ele em Configurações › Cores."
+  fi
+}
+
 update_plasma() {
-  local here data pkg installed id nome
+  local here data pkg installed id nome active
   here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
   data="${XDG_DATA_HOME:-$HOME/.local/share}"
 
@@ -1801,12 +1818,19 @@ update_plasma() {
     report_missing "tema do Plasma e ícones"
   fi
 
+  active=""
+  if have kreadconfig6; then
+    active="$(kreadconfig6 --file kdeglobals --group General --key ColorScheme 2>/dev/null || true)"
+  fi
   for nome in "Catppuccin Mocha" "Tokyo Night" "Nord"; do
     id="${nome// /}"
     [ -f "$data/color-schemes/$id.colors" ] || continue
     COLORSCHEME_CHANGED=0
     write_known_colorscheme "$nome" >/dev/null || warn "falha ao atualizar o esquema $nome."
-    if [ "$COLORSCHEME_CHANGED" = 1 ]; then report_updated "esquema de cores $nome"; REPORT_PLASMA=1; fi
+    [ "$COLORSCHEME_CHANGED" = 1 ] || continue
+    report_updated "esquema de cores $nome"
+    REPORT_PLASMA=1
+    if [ "$id" = "$active" ]; then reapply_colorscheme "$id"; fi
   done
 
   installed="$data/plasma/wallpapers/org.meufedora.ciclodia"
@@ -1898,10 +1922,20 @@ update_commands() {
 
 update_forticlient() {
   local data="${XDG_DATA_HOME:-$HOME/.local/share}"
-  if rpm_have forticlient && [ -d "$data/plasma/desktoptheme/meu-fedora" ]; then
-    apply_forticlient_icon
+  # Só mexe nos ícones que o instalador já trocou (deixou backup) e nunca
+  # instala programa: sem o magick, avisa e segue.
+  if rpm_have forticlient && [ -d "$data/plasma/desktoptheme/meu-fedora" ] &&
+     compgen -G "$FCT_IMAGES/fct_*.ico.bak-*" >/dev/null; then
+    if have magick; then
+      FORTI_ICON_CHANGED=0
+      apply_forticlient_icon
+      if [ "$FORTI_ICON_CHANGED" = 1 ]; then report_updated "ícones do FortiClient"; fi
+    else
+      warn "ImageMagick ausente: ícones do FortiClient não atualizados (o atualizar não instala programas)."
+    fi
   fi
-  if [ -e "$NM_DISPATCHER_DIR/no-wait.d/90-meu-fedora-forticlient" ]; then
+  # Sem o link em dispatcher.d, o destrave foi desligado: não religar.
+  if [ -L "$NM_DISPATCHER_DIR/90-meu-fedora-forticlient" ]; then
     FORTI_RECOVER_CHANGED=0
     if install_forticlient_recover; then
       if [ "$FORTI_RECOVER_CHANGED" = 1 ]; then report_updated "destrave do FortiClient"; fi

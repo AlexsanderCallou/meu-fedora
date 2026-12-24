@@ -2,7 +2,7 @@
 // caminhos de sistema em pastas temporárias e stubs no PATH que registram as
 // chamadas em vez de mexer na máquina.
 import { spawnSync } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -17,7 +17,7 @@ const DEFAULT_STUBS = [
   "glow", "less", "fedora-system-snapshot",
 ];
 
-export function makeSandbox({ stubs = {}, rpm = [], dbus = false } = {}) {
+export function makeSandbox({ stubs = {}, rpm = [], dbus = false, hide = [] } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "meu-fedora-"));
   const sb = {
     dir,
@@ -28,7 +28,15 @@ export function makeSandbox({ stubs = {}, rpm = [], dbus = false } = {}) {
     dispatcher: join(dir, "dispatcher.d"),
     fctImages: join(dir, "fct-images"),
     dbus,
+    sys: null,
   };
+  // hide: programas do sistema que o teste precisa ver como ausentes. O PATH
+  // passa a ser os stubs mais uma cópia (em links) do /usr/bin sem eles.
+  if (hide.length) {
+    sb.sys = join(dir, "sys");
+    mkdirSync(sb.sys);
+    for (const f of readdirSync("/usr/bin")) if (!hide.includes(f)) symlinkSync(join("/usr/bin", f), join(sb.sys, f));
+  }
   for (const d of [sb.home, sb.bin, sb.systemBin, sb.dispatcher]) mkdirSync(d, { recursive: true });
   const log = (name) => `#!/bin/bash\necho "${name} $*" >> '${sb.calls}'\n`;
   const all = { ...Object.fromEntries(DEFAULT_STUBS.map((n) => [n, log(n)])), ...stubs };
@@ -56,7 +64,7 @@ exec "\${args[@]}"\n`;
 export function sandboxEnv(sb, extra = {}) {
   const env = {
     HOME: sb.home,
-    PATH: `${sb.bin}:/usr/bin:/bin`,
+    PATH: sb.sys ? `${sb.bin}:${sb.sys}` : `${sb.bin}:/usr/bin:/bin`,
     LANG: "C.UTF-8",
     MEU_FEDORA_SYSTEM_BIN: sb.systemBin,
     MEU_FEDORA_NM_DISPATCHER_DIR: sb.dispatcher,

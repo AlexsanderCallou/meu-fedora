@@ -75,9 +75,10 @@ Cuidado com o kernel: o `/boot` não volta junto. Se o snapshot é de antes de
 uma atualização de kernel e o sistema não iniciar, escolha no menu do GRUB um
 kernel mais antigo da lista.
 
-Como desfazer: abra o btrfs-assistant de novo, ache a cópia do sistema que ele
-guardou antes da restauração (aparece com "backup" e a data no nome) e
-restaure essa cópia do mesmo jeito. Depois, reinicie.
+Como desfazer: abra o btrfs-assistant de novo e vá na aba **Subvolumes**. A
+cópia que ele guardou antes da restauração aparece com `_backup_` e a data no
+nome. Selecione essa cópia, clique em **Restore Backup** e reinicie. Ela não
+aparece na aba Snapper, porque não é um snapshot do snapper.
 
 ### Restaurar pelo terminal (desfazer mudanças)
 
@@ -112,12 +113,14 @@ de reiniciar.
 
 ### Recuperar as configurações do usuário
 
-As configurações copiadas pelo snapshot ficam em
-`/var/lib/system-config-backup/<usuário>/`. Para trazer um arquivo de volta,
-por exemplo o `~/.config/kwinrc`:
+A pasta `/var/lib/system-config-backup/<usuário>/` guarda só a cópia mais
+recente: cada snapshot novo a substitui. Para pegar a versão de um snapshot
+específico, use a cópia que ficou dentro dele. Por exemplo, para trazer de
+volta o `~/.config/kwinrc` do snapshot 42:
 
 ```bash
-sudo cp /var/lib/system-config-backup/$USER/.config/kwinrc ~/.config/kwinrc
+sudo snapper -c root list    # ache o número pela data
+sudo cp /.snapshots/42/snapshot/var/lib/system-config-backup/$USER/.config/kwinrc ~/.config/kwinrc
 sudo chown $USER: ~/.config/kwinrc
 ```
 

@@ -137,3 +137,24 @@ test("sem subcomando mostra a ajuda; subcomando desconhecido sai com 2", () => {
   assert.equal(r.status, 2);
   assert.match(r.stderr, /atualizar/);
 });
+
+test("atualizar que para no meio: o próximo atualizar tenta de novo até dar certo", () => {
+  const sb = makeSandbox({ stubs: { git: null } });
+  const origin = withRepos(sb);
+  // instalador que falha enquanto existir o arquivo "falhar"
+  put(join(origin, "meu-fedora.sh"), `[ -e '${join(sb.dir, "falhar")}' ] && exit 3\necho "RODOU $1"\n`);
+  git(origin, "add . && git commit -q -m 'versão nova'");
+  put(join(sb.dir, "falhar"), "");
+  const falhou = run(sb, ["atualizar"]);
+  assert.notEqual(falhou.status, 0);
+  assert.match(falhou.stderr, /meu-fedora atualizar/);
+
+  execSync(`rm '${join(sb.dir, "falhar")}'`);
+  const retomou = run(sb, ["atualizar"]);
+  assert.equal(retomou.status, 0, retomou.stderr);
+  assert.match(retomou.stdout, /RODOU --atualizar/);
+
+  const depois = run(sb, ["atualizar"]);
+  assert.equal(depois.status, 0, depois.stderr);
+  assert.match(depois.stdout, /já está atualizado/);
+});

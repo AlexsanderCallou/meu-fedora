@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, readdirSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
 import { makeSandbox, put, repo, runScript } from "./sandbox.mjs";
@@ -102,6 +102,7 @@ test("destrave do FortiClient instalado e desatualizado: reinstala", () => {
   const sb = makeSandbox();
   const dest = join(sb.dispatcher, "no-wait.d/90-meu-fedora-forticlient");
   put(dest, "antigo", 0o755);
+  symlinkSync(dest, join(sb.dispatcher, "90-meu-fedora-forticlient"));
   const r = run(sb);
   assert.equal(r.status, 0, r.stderr);
   assert.equal(readFileSync(dest, "utf8"), readFileSync(join(repo, "forticlient/recover-vpn"), "utf8"));
@@ -112,6 +113,7 @@ test("segunda execução não cria backup novo (comandos e FortiClient)", () => 
   put(localBin(sb, "clima"), "antigo", 0o755);
   put(join(sb.systemBin, "fedora-system-snapshot"), "antigo", 0o700);
   put(join(sb.dispatcher, "no-wait.d/90-meu-fedora-forticlient"), "antigo", 0o755);
+  symlinkSync(join(sb.dispatcher, "no-wait.d/90-meu-fedora-forticlient"), join(sb.dispatcher, "90-meu-fedora-forticlient"));
   put(localBin(sb, "cheatsheet"), "#!/bin/sh\necho x\n", 0o755);
   assert.equal(run(sb).status, 0);
   const primeira = backups(sb).length;
@@ -120,4 +122,47 @@ test("segunda execução não cria backup novo (comandos e FortiClient)", () => 
   assert.equal(r.status, 0, r.stderr);
   assert.equal(backups(sb).length, primeira);
   assert.match(r.stdout, /nada mudou/);
+});
+
+test("destrave desligado pelo usuário (sem o link) não é religado", () => {
+  const sb = makeSandbox();
+  const dest = join(sb.dispatcher, "no-wait.d/90-meu-fedora-forticlient");
+  put(dest, "antigo", 0o755);
+  const r = run(sb);
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(readFileSync(dest, "utf8"), "antigo");
+  assert.throws(() => lstatSync(join(sb.dispatcher, "90-meu-fedora-forticlient")));
+});
+
+// Tema instalado + FortiClient instalado: o cenário em que o instalador troca os ícones.
+function fortiSandbox(opts = {}) {
+  const sb = makeSandbox({ rpm: ["forticlient"], ...opts });
+  put(join(sb.home, ".local/share/plasma/desktoptheme/meu-fedora/metadata.json"), "{}");
+  put(join(sb.fctImages, "fct_on-net.ico"), "original");
+  return sb;
+}
+
+test("ícones do FortiClient que o meu-fedora nunca trocou não são tocados", () => {
+  const sb = fortiSandbox();
+  const r = run(sb);
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(r.calls.filter((c) => /magick|dnf/.test(c)), []);
+  assert.equal(readFileSync(join(sb.fctImages, "fct_on-net.ico"), "utf8"), "original");
+});
+
+test("ícones já trocados antes são atualizados", () => {
+  const sb = fortiSandbox();
+  put(join(sb.fctImages, "fct_on-net.ico.bak-20261201-000000-1"), "original");
+  const r = run(sb);
+  assert.equal(r.status, 0, r.stderr);
+  assert.ok(r.calls.some((c) => /^magick /.test(c)), r.calls.join("\n"));
+});
+
+test("sem o magick, o atualizar não instala o ImageMagick", () => {
+  const sb = fortiSandbox({ stubs: { magick: null }, hide: ["magick"] });
+  put(join(sb.fctImages, "fct_on-net.ico.bak-20261201-000000-1"), "original");
+  const r = run(sb);
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(r.calls.filter((c) => /dnf/.test(c)), []);
+  assert.match(r.stderr, /ImageMagick/);
 });
