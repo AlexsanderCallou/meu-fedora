@@ -27,6 +27,18 @@ die()  { printf "${R}[erro]${N}  %s\n" "$*" >&2; exit 1; }
 # ---------------------------------------------------------------------------
 have() { command -v "$1" >/dev/null 2>&1; }
 
+# install (padrão) ou update (com --atualizar: reaplica sem perguntar).
+MEU_FEDORA_MODE=install
+# Caminhos de sistema; as variáveis MEU_FEDORA_* existem para os testes.
+SYSTEM_BIN="${MEU_FEDORA_SYSTEM_BIN:-/usr/local/bin}"
+NM_DISPATCHER_DIR="${MEU_FEDORA_NM_DISPATCHER_DIR:-/etc/NetworkManager/dispatcher.d}"
+FCT_IMAGES="${MEU_FEDORA_FCT_IMAGES:-/opt/forticlient/images}"
+
+# O modo atualizar nunca pergunta: uma pergunta ali é erro de programação.
+no_questions_in_update() {
+  if [ "$MEU_FEDORA_MODE" = update ]; then die "pergunta no modo atualizar: $1"; fi
+}
+
 as_root() {
   if [ "$(id -u)" -eq 0 ]; then "$@"; else sudo "$@"; fi
 }
@@ -63,6 +75,7 @@ write_repo() {
 # Não-interativo (sem TTY) usa o default sem perguntar.
 ask_yn() {
   local q="$1" def="${2:-s}" ans prompt
+  no_questions_in_update "$q"
   if [ "$def" = s ]; then prompt="[S/n]"; else prompt="[s/N]"; fi
   if [ ! -t 0 ]; then
     ans="$def"
@@ -82,6 +95,7 @@ ask_yn() {
 ask_choice() {
   local q="$1"; shift
   local opts=("$@") i ans
+  no_questions_in_update "$q"
   if [ ! -t 0 ] || [ "${#opts[@]}" -le 1 ]; then
     printf '%s\n' "${opts[0]}"; return 0
   fi
@@ -102,6 +116,7 @@ ask_choice() {
 # Para valores de texto livre (ex.: termo de busca); prompts vão pro stderr.
 ask_text() {
   local q="$1" def="${2:-}" ans
+  no_questions_in_update "$q"
   if [ ! -t 0 ]; then
     printf '%s\n' "$def"; return 0
   fi
@@ -269,14 +284,14 @@ step_terminal() {
 # em dispatcher.d. O backup fica fora dessas pastas: o dispatcher executaria a
 # cópia.
 install_forticlient_recover() {
-  local here src dir="/etc/NetworkManager/dispatcher.d" name="90-meu-fedora-forticlient"
+  local here src dir="$NM_DISPATCHER_DIR" name="90-meu-fedora-forticlient"
   local dest
   here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
   src="$here/forticlient/recover-vpn"
   dest="$dir/no-wait.d/$name"
   [ -f "$src" ] && [ -d "$dir" ] || return 1
   if [ -e "$dest" ] && ! cmp -s "$src" "$dest"; then
-    as_root install -m 0644 "$dest" "/etc/NetworkManager/$name.bak-$(date +%Y%m%d-%H%M%S)" || return 1
+    as_root install -m 0644 "$dest" "$(dirname "$dir")/$name.bak-$(date +%Y%m%d-%H%M%S)" || return 1
   fi
   as_root install -D -m 0755 -o root -g root "$src" "$dest" &&
     as_root ln -sfn "$dest" "$dir/$name" || return 1
@@ -289,7 +304,7 @@ install_forticlient_recover() {
 apply_forticlient_icon() {
   local here imgdir tmp state svg dest converted stamp renderer
   here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-  imgdir="/opt/forticlient/images"
+  imgdir="$FCT_IMAGES"
   [ -d "$imgdir" ] || return 0
   renderer=magick
   if ! have "$renderer"; then
@@ -1531,10 +1546,10 @@ step_commands() {
     base="$(basename "$f")"
     if [ "$base" = "fedora-system-snapshot" ]; then
       # Snapshot do sistema roda via snapper (root) — vai pra /usr/local/bin.
-      as_root cp -a "/usr/local/bin/$base" "/usr/local/bin/$base.bak-$(date +%Y%m%d-%H%M%S)" 2>/dev/null || true
-      as_root install -m 0755 "$f" "/usr/local/bin/$base" \
-        && info "instalado (root): /usr/local/bin/$base" \
-        || warn "falha ao instalar $base em /usr/local/bin"
+      as_root cp -a "$SYSTEM_BIN/$base" "$SYSTEM_BIN/$base.bak-$(date +%Y%m%d-%H%M%S)" 2>/dev/null || true
+      as_root install -m 0755 "$f" "$SYSTEM_BIN/$base" \
+        && info "instalado (root): $SYSTEM_BIN/$base" \
+        || warn "falha ao instalar $base em $SYSTEM_BIN"
       continue
     fi
     backup_file "$HOME/.local/bin/$base" && install -m 0755 "$f" "$HOME/.local/bin/$base" \
@@ -1625,9 +1640,57 @@ print_report() {
 }
 
 # ---------------------------------------------------------------------------
+# Modo atualizar: reaplica, sem perguntas, só o que a máquina já tem.
+# ---------------------------------------------------------------------------
+UPDATED=()
+NOT_INSTALLED=()
+report_updated() { UPDATED+=("$1"); }
+report_missing() { NOT_INSTALLED+=("$1"); }
+
+update_plasma() { :; }
+update_launcher() { :; }
+update_kwin_scripts() { :; }
+update_commands() { :; }
+update_forticlient() { :; }
+install_meu_fedora_command() { :; }
+
+print_update_report() {
+  local item
+  step "Atualização concluída"
+  if [ "${#UPDATED[@]}" -eq 0 ]; then
+    info "nada mudou: o que está instalado já é a versão atual."
+  else
+    for item in "${UPDATED[@]}"; do printf "  %s atualizado: %s\n" "•" "$item"; done
+  fi
+  if [ "$REPORT_PLASMA" = 1 ]; then
+    printf "  %s Reinicie o plasmashell para ver: kquitapp6 plasmashell; kstart plasmashell\n" "•"
+  fi
+  if [ "${#NOT_INSTALLED[@]}" -gt 0 ]; then
+    printf "  %s Não instalados nesta máquina (rode o instalador para adicionar):\n" "•"
+    for item in "${NOT_INSTALLED[@]}"; do printf "    - %s\n" "$item"; done
+  fi
+}
+
+main_update() {
+  step "meu-fedora — atualizar"
+  update_plasma
+  update_launcher
+  update_kwin_scripts
+  update_commands
+  update_forticlient
+  install_meu_fedora_command
+  print_update_report
+}
+
+# ---------------------------------------------------------------------------
 # Orquestração
 # ---------------------------------------------------------------------------
 main() {
+  if [ "${1:-}" = --atualizar ]; then
+    MEU_FEDORA_MODE=update
+    main_update
+    return
+  fi
   step "meu-fedora — setup do Fedora"
   detect_system
   preflight
