@@ -49,6 +49,18 @@ backup_file() {  # backup_file <arquivo> — copia com timestamp se já existir
   fi
 }
 
+# install_if_changed <modo> <origem> <destino> — instala só se o conteúdo
+# difere, com backup do anterior. FILES_CHANGED=1 quando instala.
+FILES_CHANGED=0
+install_if_changed() {
+  local mode="$1" src="$2" dest="$3"
+  if [ -f "$dest" ] && cmp -s -- "$src" "$dest"; then return 0; fi
+  mkdir -p "$(dirname "$dest")" || return 1
+  backup_file "$dest" || return 1
+  install -m "$mode" -- "$src" "$dest" || return 1
+  FILES_CHANGED=1
+}
+
 ensure_local_bin() {
   mkdir -p "$HOME/.local/bin"
   case ":$PATH:" in
@@ -850,6 +862,38 @@ bind_launcher_shortcut() {
   return 1
 }
 
+# install_launcher_files <repo> — arquivos do Farol e o atalho do menu.
+# Só instala o que mudou (FILES_CHANGED=1 nesse caso).
+install_launcher_files() {
+  local here="$1" data desktop executable exec_value tmp
+  data="${XDG_DATA_HOME:-$HOME/.local/share}"
+  desktop="$data/applications/org.meufedora.launcher.desktop"
+  executable="$HOME/.local/bin/meu-fedora-launcher"
+  tmp="$(mktemp -d)" || return 1
+  exec_value="${executable//\\/\\\\\\\\}"
+  exec_value="${exec_value//\"/\\\"}"
+  exec_value="${exec_value//%/%%}"
+  cat > "$tmp/desktop" <<EOF
+[Desktop Entry]
+Type=Application
+Name=Farol
+Exec="$exec_value"
+Icon=system-search
+OnlyShowIn=KDE;
+Comment=Pesquisa de aplicativos, arquivos e comandos
+StartupNotify=false
+EOF
+  if install_if_changed 0644 "$here/launcher/Main.qml" "$data/meu-fedora/launcher/Main.qml" &&
+     install_if_changed 0755 "$here/launcher/web-search" "$data/meu-fedora/launcher/web-search" &&
+     install_if_changed 0755 "$here/launcher/start" "$executable" &&
+     install_if_changed 0644 "$tmp/desktop" "$desktop"; then
+    rm -rf "$tmp"
+  else
+    rm -rf "$tmp"
+    return 1
+  fi
+}
+
 step_kde_launcher() {
   [ "${XDG_SESSION_TYPE:-}" = wayland ] || return 0
   if ! ask_yn "Usar o Farol no Meta+Espaço?" n; then return 0; fi
@@ -871,28 +915,7 @@ step_kde_launcher() {
     as_root dnf install -y "${launcher_deps[@]}" ||
       { warn "dependências do Farol indisponíveis."; return 0; }
   fi
-  mkdir -p "$data/meu-fedora/launcher" "$(dirname "$desktop")" "$(dirname "$executable")" || return 0
-  for path in "$data/meu-fedora/launcher/Main.qml" "$data/meu-fedora/launcher/web-search" "$desktop" "$executable"; do
-    backup_file "$path" || { warn "falha no backup de $path."; return 0; }
-  done
-  install -m 0644 "$here/launcher/Main.qml" "$data/meu-fedora/launcher/Main.qml" &&
-    install -m 0755 "$here/launcher/web-search" "$data/meu-fedora/launcher/web-search" &&
-    install -m 0755 "$here/launcher/start" "$executable" ||
-    { warn "falha ao instalar o Farol."; return 0; }
-
-  exec_value="${executable//\\/\\\\\\\\}"
-  exec_value="${exec_value//\"/\\\"}"
-  exec_value="${exec_value//%/%%}"
-  cat > "$desktop" <<EOF || { warn "falha ao criar o atalho do lançador."; return 0; }
-[Desktop Entry]
-Type=Application
-Name=Farol
-Exec="$exec_value"
-Icon=system-search
-OnlyShowIn=KDE;
-Comment=Pesquisa de aplicativos, arquivos e comandos
-StartupNotify=false
-EOF
+  install_launcher_files "$here" || { warn "falha ao instalar o Farol."; return 0; }
   if have kbuildsycoca6; then kbuildsycoca6 >/dev/null 2>&1 || true; fi
 
   if have gdbus && [ -n "${DBUS_SESSION_BUS_ADDRESS:-}" ] && bind_launcher_shortcut; then
@@ -1263,6 +1286,35 @@ geocode_city() {  # geocode_city <cidade>
 #  - quit-active-application: Ctrl+Meta+C fecha todas as janelas do app ativo.
 # As ações nativas que usariam as mesmas teclas (Quick Tile e Maximizar) ficam
 # SEM tecla, para não brigarem com os scripts.
+# install_kwin_script_files <repo> <all|existing> — copia os scripts do KWin
+# que diferem (com "existing", só os já instalados). Backup fora da pasta de
+# scripts, senão o KWin carregaria a cópia. KWIN_CHANGED_IDS lista os copiados.
+KWIN_CHANGED_IDS=()
+install_kwin_script_files() {
+  local here="$1" which="$2" dir id dest
+  KWIN_CHANGED_IDS=()
+  for dir in "$here"/kwin/*/; do
+    [ -f "$dir/metadata.json" ] || continue
+    id="$(basename "$dir")"
+    dest="$HOME/.local/share/kwin/scripts/$id"
+    if [ -d "$dest" ]; then
+      diff -qr -- "$dir" "$dest" >/dev/null && continue
+      mkdir -p "$HOME/.cache/meu-fedora"
+      cp -a "$dest" "$HOME/.cache/meu-fedora/$id.bak-$(date +%Y%m%d-%H%M%S-%N)"
+      rm -rf "$dest"
+    elif [ "$which" = existing ]; then
+      continue
+    fi
+    mkdir -p "$dest"
+    if cp -a "$dir"/. "$dest"/; then
+      KWIN_CHANGED_IDS+=("$id")
+      info "script do KWin instalado: $id"
+    else
+      warn "falha ao instalar $id"
+    fi
+  done
+}
+
 step_kwin_scripts() {
   step "KWin — scripts (tiling com gap, áreas, fechar app)"
   local here dir id dest a
@@ -1276,18 +1328,10 @@ step_kwin_scripts() {
 
   backup_file "$HOME/.config/kwinrc" || true
   backup_file "$HOME/.config/kglobalshortcutsrc" || true
+  install_kwin_script_files "$here" all
   for dir in "$here"/kwin/*/; do
     [ -f "$dir/metadata.json" ] || continue
     id="$(basename "$dir")"
-    dest="$HOME/.local/share/kwin/scripts/$id"
-    if [ -d "$dest" ]; then
-      # backup fora da pasta de scripts (senão o KWin carregaria a cópia)
-      mkdir -p "$HOME/.cache/meu-fedora"
-      cp -a "$dest" "$HOME/.cache/meu-fedora/$id.bak-$(date +%Y%m%d-%H%M%S)"
-      rm -rf "$dest"
-    fi
-    mkdir -p "$dest"
-    cp -a "$dir"/. "$dest"/ && info "script do KWin instalado: $id" || warn "falha ao instalar $id"
     have kwriteconfig6 && kwriteconfig6 --file kwinrc --group Plugins --key "${id}Enabled" true
   done
   have kwriteconfig6 && kwriteconfig6 --file kwinrc --group Script-custom-tile-60-40 --key gap "${TILE_GAP:-8}"
@@ -1720,8 +1764,45 @@ update_plasma() {
     report_missing "barra híbrida"
   fi
 }
-update_launcher() { :; }
-update_kwin_scripts() { :; }
+update_launcher() {
+  local here
+  here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+  if [ ! -e "$HOME/.local/bin/meu-fedora-launcher" ]; then
+    report_missing "Farol"
+    return 0
+  fi
+  FILES_CHANGED=0
+  if ! install_launcher_files "$here"; then
+    warn "falha ao atualizar o Farol."
+    return 0
+  fi
+  if [ "$FILES_CHANGED" = 1 ]; then
+    report_updated "Farol"
+    if have kbuildsycoca6; then kbuildsycoca6 >/dev/null 2>&1 || true; fi
+  fi
+}
+
+update_kwin_scripts() {
+  local here dir id
+  here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+  for dir in "$here"/kwin/*/; do
+    id="$(basename "$dir")"
+    [ -d "$HOME/.local/share/kwin/scripts/$id" ] || report_missing "script do KWin $id"
+  done
+  install_kwin_script_files "$here" existing >/dev/null
+  [ "${#KWIN_CHANGED_IDS[@]}" -gt 0 ] || return 0
+  for id in "${KWIN_CHANGED_IDS[@]}"; do report_updated "script do KWin $id"; done
+  if have gdbus && [ -n "${DBUS_SESSION_BUS_ADDRESS:-}" ]; then
+    for id in "${KWIN_CHANGED_IDS[@]}"; do
+      gdbus call --session --dest org.kde.KWin --object-path /Scripting \
+        --method org.kde.kwin.Scripting.unloadScript "$id" >/dev/null 2>&1 || true
+    done
+    gdbus call --session --dest org.kde.KWin --object-path /KWin --method org.kde.KWin.reconfigure >/dev/null 2>&1 \
+      || warn "D-Bus falhou (KWin.reconfigure)"
+  else
+    warn "sem sessão D-Bus: os scripts do KWin novos valem depois de relogar."
+  fi
+}
 update_commands() { :; }
 update_forticlient() { :; }
 install_meu_fedora_command() { :; }
