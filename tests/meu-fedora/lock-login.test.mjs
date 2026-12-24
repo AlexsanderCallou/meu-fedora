@@ -164,3 +164,24 @@ test("--atualizar liga o desligar-tela em ~8 min no perfil AC", () => {
     `esperava TurnOffDisplayWhenIdle=true, vi:\n${pc.join("\n")}`,
   );
 });
+
+test("--atualizar não aplica a identidade quando a máquina ainda não a tem", () => {
+  const sb = makeSandbox();
+  seedCiclodia(sb, "horizonte"); // sem markApplied: identidade nunca foi aplicada
+  const r = runScript(sb, ["--atualizar"]);
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(lockCalls(r), [], "sem marcador, não deveria mexer no bloqueio");
+  assert.deepEqual(powerCalls(r), [], "sem marcador, não deveria mexer no desligar-tela");
+  assert.match(r.stdout, /identidade de bloqueio e login/);
+});
+
+test("--atualizar reaplica a identidade duas vezes sem perguntar", () => {
+  const sb = makeSandbox();
+  seedCiclodia(sb, "horizonte");
+  markApplied(sb);
+  assert.equal(runScript(sb, ["--atualizar"]).status, 0);
+  const r = runScript(sb, ["--atualizar"]);
+  assert.equal(r.status, 0, r.stderr);
+  assert.doesNotMatch(r.stdout + r.stderr, /pergunta no modo atualizar/);
+  assert.ok(lockCalls(r).length > 0, "a segunda rodada ainda reaplica o bloqueio");
+});

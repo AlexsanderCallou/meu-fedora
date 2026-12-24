@@ -905,6 +905,26 @@ configure_screen_off() {
   kwriteconfig6 --file "$rc" --group AC --group Display --key TurnOffDisplayIdleTimeoutSec "$secs" || return 1
 }
 
+# step_lock_login — passo do instalador: aplica a identidade de bloqueio e
+# login (com aceite, citando o efeito) e marca que a máquina a tem.
+step_lock_login() {
+  local img marker
+  step "Identidade de bloqueio e login"
+  if ! resolve_identity_image >/dev/null 2>&1; then
+    info "Nenhum papel de parede reconhecido ainda; pulando a identidade de bloqueio e login."
+    return 0
+  fi
+  info "Deixa a tela de bloqueio e a de login com a imagem do tema escolhido e desliga a tela após ~8 min (proteção contra retenção de imagem). A tela de login usa o plasmalogin e pede sudo."
+  ask_yn "Aplicar a identidade de bloqueio e login seguindo o papel de parede?" s || return 0
+  img="$(resolve_identity_image)" || return 0
+  if configure_lockscreen_identity "$img"; then REPORT_PLASMA=1; fi
+  configure_login_identity "$img" || true
+  configure_screen_off || true
+  marker="$(IDENTITY_MARKER)"
+  mkdir -p "$(dirname "$marker")" && : > "$marker"
+  info "Identidade aplicada. Relogue para ver a nova tela de login; o bloqueio já usa a imagem do tema."
+}
+
 # update_lock_login — no modo atualizar, reaplica a identidade só se a máquina
 # já a tem (marcador), sem perguntar.
 update_lock_login() {
@@ -2108,6 +2128,7 @@ main() {
       fi
     fi
     configure_plasma_wallpaper
+    step_lock_login
   fi
   step_commands
   step_snapshots
