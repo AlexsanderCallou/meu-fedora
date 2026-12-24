@@ -66,8 +66,7 @@ Verificado na sessão de referência em 2026-12-13.
 ## Comandos personalizados (`~/.local/bin`) — decidido com o dono
 
 **Ficam** (genéricos / config, sem segredo):
-- `reset-forticlient` — reinicia `systemd-resolved` + `forticlient`. O
-  `forticlient/recover-vpn` faz o mesmo sozinho quando o túnel cai sem desconectar.
+- `reset-forticlient` — reinicia `systemd-resolved` + `forticlient`.
 - `clima` — clima (Open-Meteo); **perguntar a localização** (hoje fixa no código).
 - `onedrive_tray` — tray do OneDrive; **instala + pergunta "login agora/depois"**.
 - `cheatsheet` — substituída pelo comando `meu-fedora` (2026-12-22):

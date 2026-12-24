@@ -109,11 +109,6 @@ Perguntado na hora (não versionado): git `user.email` (no passo do terminal),
 - **Restaurar snapshot no Fedora**: o sistema monta `subvol=root`, então
   `snapper rollback` não tem efeito. O manual ensina btrfs-assistant ou
   `snapper undochange`.
-- **FortiClient preso após queda do túnel**: o `forticlient/recover-vpn`
-  (NetworkManager-dispatcher, `no-wait.d`) reinicia o `systemd-resolved` e o
-  `forticlient` só quando nenhuma interface `fctvpn*` existe e o
-  `/etc/resolv.conf` ainda é o gerado pelo FortiClient. Ele nunca derruba nem
-  reconecta a VPN. O `reset-forticlient` continua como recurso manual.
 - Papel de parede: **Ciclo do Dia** por padrão. O cenário troca de **pintura**
   por horário (aurora, manhã, meio-dia, tarde, crepúsculo, noite) × clima
   (limpo, nublado, chuvoso), sem efeitos animados. As pinturas vizinhas se

@@ -136,7 +136,7 @@ nesta máquina**:
 - Farol;
 - scripts do KWin;
 - comandos (`clima`, `reset-forticlient`, `fedora-system-snapshot`);
-- ícones e destrave do FortiClient;
+- ícones do FortiClient;
 - o próprio `meu-fedora` e este manual.
 
 Ele não faz perguntas e não muda suas escolhas: painel, cidade do clima,

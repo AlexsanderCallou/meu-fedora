@@ -25,7 +25,6 @@ export function makeSandbox({ stubs = {}, rpm = [], dbus = false, hide = [] } = 
     bin: join(dir, "stubs"),
     calls: join(dir, "calls"),
     systemBin: join(dir, "usr-local-bin"),
-    dispatcher: join(dir, "dispatcher.d"),
     fctImages: join(dir, "fct-images"),
     dbus,
     sys: null,
@@ -37,7 +36,7 @@ export function makeSandbox({ stubs = {}, rpm = [], dbus = false, hide = [] } = 
     mkdirSync(sb.sys);
     for (const f of readdirSync("/usr/bin")) if (!hide.includes(f)) symlinkSync(join("/usr/bin", f), join(sb.sys, f));
   }
-  for (const d of [sb.home, sb.bin, sb.systemBin, sb.dispatcher]) mkdirSync(d, { recursive: true });
+  for (const d of [sb.home, sb.bin, sb.systemBin]) mkdirSync(d, { recursive: true });
   const log = (name) => `#!/bin/bash\necho "${name} $*" >> '${sb.calls}'\n`;
   const all = { ...Object.fromEntries(DEFAULT_STUBS.map((n) => [n, log(n)])), ...stubs };
   // sudo só executa operações de arquivo cujos caminhos absolutos ficam dentro
@@ -67,7 +66,6 @@ export function sandboxEnv(sb, extra = {}) {
     PATH: sb.sys ? `${sb.bin}:${sb.sys}` : `${sb.bin}:/usr/bin:/bin`,
     LANG: "C.UTF-8",
     MEU_FEDORA_SYSTEM_BIN: sb.systemBin,
-    MEU_FEDORA_NM_DISPATCHER_DIR: sb.dispatcher,
     MEU_FEDORA_FCT_IMAGES: sb.fctImages,
     ...extra,
   };

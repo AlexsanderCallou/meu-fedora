@@ -31,7 +31,6 @@ have() { command -v "$1" >/dev/null 2>&1; }
 MEU_FEDORA_MODE=install
 # Caminhos de sistema; as variáveis MEU_FEDORA_* existem para os testes.
 SYSTEM_BIN="${MEU_FEDORA_SYSTEM_BIN:-/usr/local/bin}"
-NM_DISPATCHER_DIR="${MEU_FEDORA_NM_DISPATCHER_DIR:-/etc/NetworkManager/dispatcher.d}"
 FCT_IMAGES="${MEU_FEDORA_FCT_IMAGES:-/opt/forticlient/images}"
 
 # O modo atualizar nunca pergunta: uma pergunta ali é erro de programação.
@@ -290,33 +289,7 @@ step_terminal() {
     warn "script-linux.sh não encontrado no meu-terminal; etapa pulada"
   fi
 }
-# Instala forticlient/recover-vpn no NetworkManager-dispatcher: quando o túnel
-# cai sem desconexão, reinicia o forticlient para o botão de conectar voltar.
-# Fica em no-wait.d (a espera dele não atrasa outros eventos) com o link exigido
-# em dispatcher.d. O backup fica fora dessas pastas: o dispatcher executaria a
-# cópia.
-FORTI_RECOVER_CHANGED=0
 FORTI_ICON_CHANGED=0
-install_forticlient_recover() {
-  local here src dir="$NM_DISPATCHER_DIR" name="90-meu-fedora-forticlient"
-  local dest
-  here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-  src="$here/forticlient/recover-vpn"
-  dest="$dir/no-wait.d/$name"
-  [ -f "$src" ] && [ -d "$dir" ] || return 1
-  if [ -e "$dest" ] && [ -L "$dir/$name" ] && cmp -s "$src" "$dest"; then
-    return 0
-  fi
-  FORTI_RECOVER_CHANGED=1
-  if [ -e "$dest" ] && ! cmp -s "$src" "$dest"; then
-    as_root install -m 0644 "$dest" "$(dirname "$dir")/$name.bak-$(date +%Y%m%d-%H%M%S)" || return 1
-  fi
-  as_root install -D -m 0755 -o root -g root "$src" "$dest" &&
-    as_root ln -sfn "$dest" "$dir/$name" || return 1
-  if have restorecon; then
-    as_root restorecon -F "$dest" || return 1
-  fi
-}
 
 # Instala ícones de linha para os estados da bandeja do FortiClient.
 apply_forticlient_icon() {
@@ -478,14 +451,6 @@ gpgkey=https://keys.anydesk.com/repos/RPM-GPG-KEY'
     fi
     if [ "$APPLY_PLASMA_THEME" = 1 ] && rpm_have forticlient; then
       apply_forticlient_icon
-    fi
-    if rpm_have forticlient &&
-       ask_yn "Destravar o FortiClient sozinho quando a VPN cair (reinicia o serviço; não reconecta)?" s; then
-      if install_forticlient_recover; then
-        info "FortiClient: destrave automático ativo. Depois de uma queda, é só conectar de novo."
-      else
-        warn "não consegui instalar o destrave do FortiClient; use 'reset-forticlient' quando a VPN travar."
-      fi
     fi
   fi
 }
@@ -2055,15 +2020,6 @@ update_forticlient() {
       if [ "$FORTI_ICON_CHANGED" = 1 ]; then report_updated "ícones do FortiClient"; fi
     else
       warn "ImageMagick ausente: ícones do FortiClient não atualizados (o atualizar não instala programas)."
-    fi
-  fi
-  # Sem o link em dispatcher.d, o destrave foi desligado: não religar.
-  if [ -L "$NM_DISPATCHER_DIR/90-meu-fedora-forticlient" ]; then
-    FORTI_RECOVER_CHANGED=0
-    if install_forticlient_recover; then
-      if [ "$FORTI_RECOVER_CHANGED" = 1 ]; then report_updated "destrave do FortiClient"; fi
-    else
-      warn "falha ao atualizar o destrave do FortiClient."
     fi
   fi
 }

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execSync } from "node:child_process";
-import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, symlinkSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
 import { makeSandbox, put, repo, runScript } from "./sandbox.mjs";
@@ -98,40 +98,18 @@ test("comando de bin/ desatualizado é atualizado", () => {
   );
 });
 
-test("destrave do FortiClient instalado e desatualizado: reinstala", () => {
-  const sb = makeSandbox();
-  const dest = join(sb.dispatcher, "no-wait.d/90-meu-fedora-forticlient");
-  put(dest, "antigo", 0o755);
-  symlinkSync(dest, join(sb.dispatcher, "90-meu-fedora-forticlient"));
-  const r = run(sb);
-  assert.equal(r.status, 0, r.stderr);
-  assert.equal(readFileSync(dest, "utf8"), readFileSync(join(repo, "forticlient/recover-vpn"), "utf8"));
-});
-
-test("segunda execução não cria backup novo (comandos e FortiClient)", () => {
+test("segunda execução não cria backup novo (comandos)", () => {
   const sb = makeSandbox();
   put(localBin(sb, "clima"), "antigo", 0o755);
   put(join(sb.systemBin, "fedora-system-snapshot"), "antigo", 0o700);
-  put(join(sb.dispatcher, "no-wait.d/90-meu-fedora-forticlient"), "antigo", 0o755);
-  symlinkSync(join(sb.dispatcher, "no-wait.d/90-meu-fedora-forticlient"), join(sb.dispatcher, "90-meu-fedora-forticlient"));
   put(localBin(sb, "cheatsheet"), "#!/bin/sh\necho x\n", 0o755);
   assert.equal(run(sb).status, 0);
   const primeira = backups(sb).length;
-  assert.ok(primeira >= 4, `esperava backups na 1ª execução, vi ${primeira}`);
+  assert.ok(primeira >= 3, `esperava backups na 1ª execução, vi ${primeira}`);
   const r = run(sb);
   assert.equal(r.status, 0, r.stderr);
   assert.equal(backups(sb).length, primeira);
   assert.match(r.stdout, /nada mudou/);
-});
-
-test("destrave desligado pelo usuário (sem o link) não é religado", () => {
-  const sb = makeSandbox();
-  const dest = join(sb.dispatcher, "no-wait.d/90-meu-fedora-forticlient");
-  put(dest, "antigo", 0o755);
-  const r = run(sb);
-  assert.equal(r.status, 0, r.stderr);
-  assert.equal(readFileSync(dest, "utf8"), "antigo");
-  assert.throws(() => lstatSync(join(sb.dispatcher, "90-meu-fedora-forticlient")));
 });
 
 // Tema instalado + FortiClient instalado: o cenário em que o instalador troca os ícones.

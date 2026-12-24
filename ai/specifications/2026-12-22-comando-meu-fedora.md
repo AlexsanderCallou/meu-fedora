@@ -97,8 +97,9 @@ meu-fedora manual          abre o manual
     - scripts do KWin (`~/.local/share/kwin/scripts/<id>`);
     - comandos de `bin/` (os que existem em `~/.local/bin` ou
       `/usr/local/bin`);
-    - ícones da bandeja do FortiClient e o destrave
-      (`/etc/NetworkManager/dispatcher.d/no-wait.d/90-meu-fedora-forticlient`).
+    - ícones da bandeja do FortiClient. (O destrave automático saiu do
+      projeto em 2026-12-24, a pedido do dono; o `reset-forticlient` manual
+      continua.)
   - O que pede root usa `sudo` como hoje.
   - Relatório final: o que foi atualizado, se precisa reiniciar o plasmashell,
     e o que existe no repositório mas não está instalado ("rode o instalador
